@@ -848,41 +848,15 @@ async fn stage_file(
     remote_path: &str,
     local_path: &std::path::Path,
 ) -> Result<(), SftpError> {
-    let mut remote_file = {
-        let sftp = sftp_arc.lock().await;
-        sftp.open(remote_path)
-            .await
-            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?
-    };
-
-    let mut local_file = tokio::fs::File::create(local_path)
-        .await
-        .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-
-    const CHUNK: usize = 32 * 1024; // 32 KB
-    let mut buf = vec![0u8; CHUNK];
-    loop {
-        let n = remote_file
-            .read(&mut buf)
-            .await
-            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-        if n == 0 {
-            break;
-        }
-        local_file
-            .write_all(&buf[..n])
-            .await
-            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-    }
-    local_file
-        .flush()
-        .await
-        .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-    remote_file
-        .shutdown()
-        .await
-        .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-    Ok(())
+    super::transfer_manager::parallel_download_file(
+        sftp_arc,
+        remote_path,
+        local_path,
+        None,
+        &CancellationToken::new(),
+        |_| Ok(()),
+    )
+    .await
 }
 
 /// Recursively stage a remote directory tree under `local_dir`, preserving
@@ -1145,81 +1119,41 @@ async fn download_task(
     token: CancellationToken,
     app_handle: AppHandle,
 ) -> Result<(), SftpError> {
-    let sftp = sftp_arc.lock().await;
-
-    // Stat first to get the file size for progress reporting.
-    let attrs = sftp
-        .metadata(&remote_path)
-        .await
-        .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
+    // Stat first to get the file size for progress reporting and region planning,
+    // releasing the session mutex before starting parallel I/O.
+    let attrs = {
+        let sftp = sftp_arc.lock().await;
+        sftp.metadata(&remote_path)
+            .await
+            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?
+    };
     let total_bytes = attrs.size.unwrap_or(0);
-
-    let mut remote_file = sftp
-        .open(&remote_path)
-        .await
-        .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-
-    // Release the mutex while doing the actual I/O so other SFTP operations
-    // (like listing dirs in a different UI panel) are not blocked.
-    drop(sftp);
-
-    let mut local_file = tokio::fs::File::create(&local_path)
-        .await
-        .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-
-    const CHUNK: usize = 32 * 1024; // 32 KB
-    let mut buf = vec![0u8; CHUNK];
     let mut bytes_transferred: u64 = 0;
 
-    loop {
-        if token.is_cancelled() {
-            // Clean up the partially-written local file.
-            let _ = tokio::fs::remove_file(&local_path).await;
-            return Err(SftpError::TransferCancelled);
-        }
-
-        let n = remote_file
-            .read(&mut buf)
-            .await
-            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-        if n == 0 {
-            break;
-        }
-
-        local_file
-            .write_all(&buf[..n])
-            .await
-            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-
-        bytes_transferred += n as u64;
-
-        let _ = app_handle.emit(
-            "sftp:progress",
-            &TransferProgress {
-                transfer_id: transfer_id.clone(),
-                sftp_session_id: sftp_session_id.clone(),
-                file_name: file_name.clone(),
-                direction: TransferDirection::Download,
-                bytes_transferred,
-                total_bytes,
-                status: TransferStatus::InProgress,
-            },
-        );
-    }
-
-    // Flush local file to disk.
-    local_file
-        .flush()
-        .await
-        .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-
-    // Properly close the remote file handle (shutdown sends SSH_FXP_CLOSE).
-    remote_file
-        .shutdown()
-        .await
-        .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-
-    Ok(())
+    super::transfer_manager::parallel_download_file(
+        &sftp_arc,
+        &remote_path,
+        std::path::Path::new(&local_path),
+        attrs.size,
+        &token,
+        move |n| {
+            bytes_transferred += n;
+            let _ = app_handle.emit(
+                "sftp:progress",
+                &TransferProgress {
+                    transfer_id: transfer_id.clone(),
+                    sftp_session_id: sftp_session_id.clone(),
+                    file_name: file_name.clone(),
+                    direction: TransferDirection::Download,
+                    bytes_transferred,
+                    total_bytes,
+                    status: TransferStatus::InProgress,
+                },
+            );
+            Ok(())
+        },
+    )
+    .await
 }
 
 /// Upload a local file to a remote path.

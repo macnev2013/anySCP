@@ -13,6 +13,11 @@ use tracing::info;
 use super::handler::SshClientHandler;
 use super::session::SshSession;
 
+/// SSH channel flow-control window (16 MiB). russh defaults to 2 MiB, which
+/// limits throughput once multiple SFTP region requests are pipelined over a
+/// high-bandwidth or moderate-latency link.
+const SSH_CHANNEL_WINDOW_SIZE: u32 = 16 * 1024 * 1024;
+
 /// The target handle plus the chain of jump-host handles that must outlive it
 /// (deepest hop first, empty for a direct connection).
 type EstablishedConn = (
@@ -122,6 +127,7 @@ impl SshManager {
                 None // No keepalive — connection stays alive until explicitly closed
             },
             keepalive_max: 3,
+            window_size: SSH_CHANNEL_WINDOW_SIZE,
             ..Default::default()
         });
 
@@ -189,6 +195,7 @@ impl SshManager {
 
         let russh_config = Arc::new(client::Config {
             inactivity_timeout: None, // SFTP connections stay alive indefinitely
+            window_size: SSH_CHANNEL_WINDOW_SIZE,
             ..Default::default()
         });
 
