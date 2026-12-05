@@ -332,7 +332,7 @@ jobs:
     name: Mutation tests (Rust diff ${{ matrix.shard }}/4)
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04 # cargo-mutants prebuilt binaries need glibc >= 2.39
     timeout-minutes: 45
     strategy:
       fail-fast: false

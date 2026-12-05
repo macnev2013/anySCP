@@ -346,9 +346,8 @@ fn linux_search_dirs() -> Vec<PathBuf> {
         "/home/linuxbrew/.linuxbrew/bin",
         "~/.local/share/JetBrains/Toolbox/scripts",
     ];
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let mut dirs: Vec<PathBuf> =
+        std::env::var_os("PATH").map_or_else(Vec::new, |p| std::env::split_paths(&p).collect());
     for e in EXTRA {
         dirs.push(expand_tilde(e));
     }
