@@ -136,3 +136,19 @@ semicolon_if_nothing_returned = "warn"
 uninlined_format_args = "warn"
 unnecessary_wraps = "warn"
 doc_markdown = "warn"
+
+# Optimise the crypto crates even in dev/test builds. Unoptimised Argon2 with
+# the production parameters (64 MiB, t=3) takes seconds per hash, and under
+# coverage instrumentation it exceeds the 15 s per-test limit. Only these
+# crates are affected; the app's own code stays unoptimised for debugging.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
