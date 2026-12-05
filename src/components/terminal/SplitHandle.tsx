@@ -18,7 +18,6 @@ export function SplitHandle({ direction, onResize }: SplitHandleProps) {
         ${isHorizontal ? "w-2 cursor-col-resize" : "h-2 cursor-row-resize"}
       `}
       {...handle}
-    >
-    </div>
+    ></div>
   );
 }

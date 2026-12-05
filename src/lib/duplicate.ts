@@ -13,10 +13,7 @@ import { toast } from "../stores/toast-store";
  * The caller reloads its own connection list afterwards — the dashboard and the
  * S3 page hold that list differently.
  */
-export async function duplicateS3Connection(conn: {
-  id: string;
-  label: string;
-}): Promise<void> {
+export async function duplicateS3Connection(conn: { id: string; label: string }): Promise<void> {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     // The backend copies the DB row AND the keychain credential under a new id.

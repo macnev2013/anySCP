@@ -1,0 +1,10 @@
+dist
+coverage
+reports
+.stryker-tmp
+node_modules
+pnpm-lock.yaml
+src-tauri
+tests/e2e/screenshots
+tests/e2e/videos
+eslint-suppressions.json

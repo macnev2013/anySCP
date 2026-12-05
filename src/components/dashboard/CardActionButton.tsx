@@ -36,7 +36,10 @@ export function CardActionButton({
     <button
       type="button"
       data-testid={testId}
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       disabled={disabled}
       aria-busy={busy || undefined}
       aria-label={ariaLabel}

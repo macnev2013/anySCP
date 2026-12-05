@@ -113,9 +113,12 @@ export const usePortForwardStore = create<PortForwardState>((set, get) => ({
         return { activeTunnels: next };
       });
     } catch (err) {
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message)
-        : typeof err === "string" ? err : "Tunnel failed to start";
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: string }).message)
+          : typeof err === "string"
+            ? err
+            : "Tunnel failed to start";
       console.error("Start tunnel failed:", msg);
       set((state) => {
         const next = new Map(state.activeTunnels);
@@ -163,12 +166,15 @@ export const usePortForwardStore = create<PortForwardState>((set, get) => ({
       const map = new Map<string, TunnelStatus>();
       for (const t of tunnels) map.set(t.rule_id, t);
       set({ activeTunnels: map });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   },
 }));
 
 // E2E test hook — drives rule delete (UI flow uses right-click context menu).
 if (typeof window !== "undefined") {
-  (window as unknown as { __e2eDeleteRule?: (id: string) => Promise<void> })
-    .__e2eDeleteRule = (id) => usePortForwardStore.getState().deleteRule(id);
+  (window as unknown as { __e2eDeleteRule?: (id: string) => Promise<void> }).__e2eDeleteRule = (
+    id,
+  ) => usePortForwardStore.getState().deleteRule(id);
 }

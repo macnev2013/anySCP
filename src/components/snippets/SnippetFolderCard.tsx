@@ -64,12 +64,7 @@ export function SnippetFolderCard({
           className="flex items-center justify-center w-9 h-9 rounded-lg transition-colors duration-[var(--duration-fast)]"
           style={{ backgroundColor: `${color}20` }}
         >
-          <Folder
-            size={19}
-            strokeWidth={1.8}
-            style={{ color }}
-            aria-hidden="true"
-          />
+          <Folder size={19} strokeWidth={1.8} style={{ color }} aria-hidden="true" />
         </div>
 
         {/* Name + count */}

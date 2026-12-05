@@ -5,10 +5,10 @@
 import { resetApp } from "../helpers/reset.js";
 import { waitForDashboard } from "../helpers/dashboard.js";
 import {
-    clickConnect,
-    fillPasswordHostForm,
-    openNewHostModal,
-    waitForModalClosed,
+  clickConnect,
+  fillPasswordHostForm,
+  openNewHostModal,
+  waitForModalClosed,
 } from "../helpers/host.js";
 import { waitForAnyTerminal, waitForTerminalText } from "../helpers/terminal.js";
 
@@ -18,35 +18,35 @@ const SSH_USER = process.env.SSH_USER ?? "testuser";
 const SSH_PASS = process.env.SSH_PASS ?? "testpass";
 
 describe("host startup command", () => {
-    beforeEach(async () => {
-        await resetApp();
-        await waitForDashboard();
+  beforeEach(async () => {
+    await resetApp();
+    await waitForDashboard();
+  });
+
+  it("runs the host's startup_command after connecting", async () => {
+    const sentinel = "startup_marker_" + Date.now();
+
+    await openNewHostModal();
+    await fillPasswordHostForm({
+      label: "startup-target",
+      host: SSHD_PASS_HOST,
+      port: SSHD_PASS_PORT,
+      username: SSH_USER,
+      password: SSH_PASS,
     });
 
-    it("runs the host's startup_command after connecting", async () => {
-        const sentinel = "startup_marker_" + Date.now();
+    // Set the startup command via its dedicated testid.
+    const startup = await $("[data-testid='host-modal-startup-command']");
+    await startup.click();
+    await startup.setValue(`echo ${sentinel}`);
 
-        await openNewHostModal();
-        await fillPasswordHostForm({
-            label: "startup-target",
-            host: SSHD_PASS_HOST,
-            port: SSHD_PASS_PORT,
-            username: SSH_USER,
-            password: SSH_PASS,
-        });
+    await clickConnect();
+    await waitForModalClosed();
 
-        // Set the startup command via its dedicated testid.
-        const startup = await $("[data-testid='host-modal-startup-command']");
-        await startup.click();
-        await startup.setValue(`echo ${sentinel}`);
-
-        await clickConnect();
-        await waitForModalClosed();
-
-        const sessionId = await waitForAnyTerminal();
-        // First wait for any prompt so we know we're connected, then look
-        // for the startup-command output specifically.
-        await waitForTerminalText(sessionId, ":~$");
-        await waitForTerminalText(sessionId, sentinel, { timeoutMs: 10_000 });
-    });
+    const sessionId = await waitForAnyTerminal();
+    // First wait for any prompt so we know we're connected, then look
+    // for the startup-command output specifically.
+    await waitForTerminalText(sessionId, ":~$");
+    await waitForTerminalText(sessionId, sentinel, { timeoutMs: 10_000 });
+  });
 });

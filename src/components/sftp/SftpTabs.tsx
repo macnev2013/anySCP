@@ -43,16 +43,16 @@ export function SftpTabs() {
                   : "text-text-secondary hover:text-text-primary hover:bg-bg-base/30",
               ].join(" ")}
             >
-              <span className={`truncate ${isActive ? "font-medium" : ""}`}>
-                {session.label}
-              </span>
+              <span className={`truncate ${isActive ? "font-medium" : ""}`}>{session.label}</span>
 
               <button
                 onClick={(e) => void handleClose(session.sftpSessionId, e)}
                 className={[
                   "ml-auto p-1 -mr-1 rounded shrink-0",
                   "text-text-muted hover:text-text-primary hover:bg-bg-muted",
-                  isActive ? "opacity-50 group-hover:opacity-100" : "opacity-0 group-hover:opacity-100",
+                  isActive
+                    ? "opacity-50 group-hover:opacity-100"
+                    : "opacity-0 group-hover:opacity-100",
                   "transition-all duration-[var(--duration-fast)]",
                   "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 ].join(" ")}

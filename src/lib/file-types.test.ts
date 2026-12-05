@@ -4,9 +4,18 @@ import { isEditableInEditor } from "./file-types";
 describe("isEditableInEditor", () => {
   it("returns false for binary media, documents, archives, and executables", () => {
     for (const name of [
-      "clip.mov", "movie.MP4", "song.mp3", "photo.JPG", "scan.pdf",
-      "sheet.xlsx", "bundle.zip", "installer.dmg", "lib.so", "font.woff2",
-      "data.sqlite", "image.png",
+      "clip.mov",
+      "movie.MP4",
+      "song.mp3",
+      "photo.JPG",
+      "scan.pdf",
+      "sheet.xlsx",
+      "bundle.zip",
+      "installer.dmg",
+      "lib.so",
+      "font.woff2",
+      "data.sqlite",
+      "image.png",
     ]) {
       expect(isEditableInEditor(name), name).toBe(false);
     }
@@ -14,8 +23,16 @@ describe("isEditableInEditor", () => {
 
   it("returns true for text, code, config, and log files", () => {
     for (const name of [
-      "server.log", "main.rs", "index.ts", "config.yaml", "notes.txt",
-      "deploy.sh", "data.json", "style.css", "page.html", "query.sql",
+      "server.log",
+      "main.rs",
+      "index.ts",
+      "config.yaml",
+      "notes.txt",
+      "deploy.sh",
+      "data.json",
+      "style.css",
+      "page.html",
+      "query.sql",
     ]) {
       expect(isEditableInEditor(name), name).toBe(true);
     }

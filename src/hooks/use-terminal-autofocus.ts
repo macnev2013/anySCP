@@ -9,9 +9,7 @@ import { getTerminal } from "../stores/terminal-instances";
  * so keyboard input lands in the shell without an extra click.
  */
 export function useTerminalAutoFocus() {
-  const activeTab = useTabStore((s) =>
-    s.activeTabId ? s.tabs.get(s.activeTabId) : undefined,
-  );
+  const activeTab = useTabStore((s) => (s.activeTabId ? s.tabs.get(s.activeTabId) : undefined));
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
 
   useEffect(() => {
@@ -20,10 +18,7 @@ export function useTerminalAutoFocus() {
     // session — it restores its own focus, and misdirected keys would go
     // into the live shell
     const search = useTerminalSearchStore.getState();
-    if (
-      search.openSessions.has(activeSessionId) &&
-      search.focusedSessionId === activeSessionId
-    )
+    if (search.openSessions.has(activeSessionId) && search.focusedSessionId === activeSessionId)
       return;
     const raf = requestAnimationFrame(() => {
       getTerminal(activeSessionId)?.term.focus();

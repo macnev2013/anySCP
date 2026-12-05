@@ -29,7 +29,13 @@ const ENTRIES: ExplorerEntry[] = [
 ];
 
 /** Table plus lifted sort state, wired the same way ExplorerView wires it. */
-function Harness({ initialBy = "name", initialAsc = true }: { initialBy?: "name" | "size" | "modified"; initialAsc?: boolean }) {
+function Harness({
+  initialBy = "name",
+  initialAsc = true,
+}: {
+  initialBy?: "name" | "size" | "modified";
+  initialAsc?: boolean;
+}) {
   const [sort, setSort] = useState({ by: initialBy, asc: initialAsc });
   return (
     <ExplorerFileTable

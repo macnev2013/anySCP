@@ -38,7 +38,11 @@ export function CustomSelect({
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [dropdownPos, setDropdownPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -52,8 +56,10 @@ export function CustomSelect({
     const handler = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
-        containerRef.current && !containerRef.current.contains(target) &&
-        listRef.current && !listRef.current.contains(target)
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        listRef.current &&
+        !listRef.current.contains(target)
       ) {
         setOpen(false);
       }
@@ -149,7 +155,9 @@ export function CustomSelect({
           open ? "border-border-focus ring-2 ring-ring" : "",
         ].join(" ")}
       >
-        <span className={selectedOption ? "text-text-primary truncate" : "text-text-muted truncate"}>
+        <span
+          className={selectedOption ? "text-text-primary truncate" : "text-text-muted truncate"}
+        >
           {displayLabel}
         </span>
         <ChevronDown
@@ -164,59 +172,61 @@ export function CustomSelect({
       </button>
 
       {/* Dropdown — portaled to body to escape transform/overflow ancestors */}
-      {open && dropdownPos && createPortal(
-        <div
-          ref={listRef}
-          role="listbox"
-          aria-label={ariaLabel}
-          style={{ top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width }}
-          className={[
-            "fixed z-[100]",
-            "max-h-[200px] overflow-y-auto",
-            "bg-bg-overlay border border-border rounded-lg",
-            "shadow-[var(--shadow-lg)]",
-            "py-1",
-            "animate-[fadeIn_80ms_var(--ease-expo-out)_both]",
-          ].join(" ")}
-        >
-          {options.map((option, index) => {
-            const isSelected = option.value === value;
-            const isHighlighted = index === highlightIndex;
+      {open &&
+        dropdownPos &&
+        createPortal(
+          <div
+            ref={listRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={{ top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width }}
+            className={[
+              "fixed z-[100]",
+              "max-h-[200px] overflow-y-auto",
+              "bg-bg-overlay border border-border rounded-lg",
+              "shadow-[var(--shadow-lg)]",
+              "py-1",
+              "animate-[fadeIn_80ms_var(--ease-expo-out)_both]",
+            ].join(" ")}
+          >
+            {options.map((option, index) => {
+              const isSelected = option.value === value;
+              const isHighlighted = index === highlightIndex;
 
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                data-testid={testid ? `${testid}-option-${option.value}` : undefined}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                onMouseEnter={() => setHighlightIndex(index)}
-                className={[
-                  "w-full flex items-center gap-2 px-3 py-1.5 text-left",
-                  "text-[length:var(--text-sm)] transition-colors duration-[var(--duration-fast)]",
-                  isHighlighted ? "bg-bg-subtle" : "",
-                  isSelected ? "text-accent font-medium" : "text-text-primary",
-                ].join(" ")}
-              >
-                <span className="w-4 shrink-0">
-                  {isSelected && <Check size={14} strokeWidth={2.5} className="text-accent" />}
-                </span>
-                <span
-                  className="truncate"
-                  style={previewOptionFont ? { fontFamily: option.value } : undefined}
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  data-testid={testid ? `${testid}-option-${option.value}` : undefined}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                  onMouseEnter={() => setHighlightIndex(index)}
+                  className={[
+                    "w-full flex items-center gap-2 px-3 py-1.5 text-left",
+                    "text-[length:var(--text-sm)] transition-colors duration-[var(--duration-fast)]",
+                    isHighlighted ? "bg-bg-subtle" : "",
+                    isSelected ? "text-accent font-medium" : "text-text-primary",
+                  ].join(" ")}
                 >
-                  {option.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>,
-        document.body,
-      )}
+                  <span className="w-4 shrink-0">
+                    {isSelected && <Check size={14} strokeWidth={2.5} className="text-accent" />}
+                  </span>
+                  <span
+                    className="truncate"
+                    style={previewOptionFont ? { fontFamily: option.value } : undefined}
+                  >
+                    {option.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

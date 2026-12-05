@@ -92,9 +92,7 @@ describe("useTransfers", () => {
 
     result.current.onCancel("gone");
 
-    await vi.waitFor(() =>
-      expect(useTransferStore.getState().transfers.has("gone")).toBe(false),
-    );
+    await vi.waitFor(() => expect(useTransferStore.getState().transfers.has("gone")).toBe(false));
   });
 
   it("clear-finished empties the store buckets and notifies every backend", async () => {
@@ -128,7 +126,9 @@ describe("useTransfers", () => {
     act(() => {
       useTransferStore
         .getState()
-        .updateTransfer(transfer({ transfer_id: "t1", status: "InProgress", bytes_transferred: 50 }));
+        .updateTransfer(
+          transfer({ transfer_id: "t1", status: "InProgress", bytes_transferred: 50 }),
+        );
     });
     rerender();
 

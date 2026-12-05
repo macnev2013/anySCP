@@ -33,9 +33,13 @@ export function DisconnectOverlay({
 
       // Try to find a saved host matching this connection — use connect_saved_host
       // which reads credentials from the OS keychain
-      const hosts = await invoke<{ id: string; host: string; port: number; username: string }[]>("list_hosts");
+      const hosts =
+        await invoke<{ id: string; host: string; port: number; username: string }[]>("list_hosts");
       const savedHost = hosts.find(
-        (h) => h.host === hostConfig.host && h.port === hostConfig.port && h.username === hostConfig.username,
+        (h) =>
+          h.host === hostConfig.host &&
+          h.port === hostConfig.port &&
+          h.username === hostConfig.username,
       );
 
       let newSessionId: string;
@@ -53,9 +57,11 @@ export function DisconnectOverlay({
       useTabStore.getState().addTab({ type: "terminal", id: newSessionId, label });
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message
-        : err && typeof err === "object" && "message" in err ? String((err as { message: string }).message)
-        : "Reconnection failed";
+        err instanceof Error
+          ? err.message
+          : err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Reconnection failed";
       setReconnectError(msg);
       setIsReconnecting(false);
     }
@@ -68,7 +74,9 @@ export function DisconnectOverlay({
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("ssh_disconnect", { sessionId });
-      } catch { /* already disconnected */ }
+      } catch {
+        /* already disconnected */
+      }
 
       useSessionStore.getState().removeSession(sessionId);
 
@@ -90,15 +98,21 @@ export function DisconnectOverlay({
       aria-label={isError ? "Connection error" : "Connection lost"}
     >
       {/* Pill-shaped toast anchored to the bottom of the terminal */}
-      <div
-        className="pointer-events-auto flex items-center gap-3 pl-3 pr-1.5 py-1.5 rounded-full bg-bg-overlay/95 border border-border shadow-[var(--shadow-lg)] backdrop-blur-md motion-safe:animate-[toast-up_var(--duration-slow)_var(--ease-expo-out)_both]"
-      >
+      <div className="pointer-events-auto flex items-center gap-3 pl-3 pr-1.5 py-1.5 rounded-full bg-bg-overlay/95 border border-border shadow-[var(--shadow-lg)] backdrop-blur-md motion-safe:animate-[toast-up_var(--duration-slow)_var(--ease-expo-out)_both]">
         {/* Status indicator */}
-        <div className={`flex items-center justify-center w-5 h-5 rounded-full shrink-0 ${isError ? "bg-status-error/15" : "bg-bg-subtle"}`}>
-          {isError
-            ? <AlertTriangle size={11} strokeWidth={2.5} className="text-status-error" aria-hidden="true" />
-            : <WifiOff size={11} strokeWidth={2.5} className="text-text-muted" aria-hidden="true" />
-          }
+        <div
+          className={`flex items-center justify-center w-5 h-5 rounded-full shrink-0 ${isError ? "bg-status-error/15" : "bg-bg-subtle"}`}
+        >
+          {isError ? (
+            <AlertTriangle
+              size={11}
+              strokeWidth={2.5}
+              className="text-status-error"
+              aria-hidden="true"
+            />
+          ) : (
+            <WifiOff size={11} strokeWidth={2.5} className="text-text-muted" aria-hidden="true" />
+          )}
         </div>
 
         {/* Label */}
@@ -108,7 +122,10 @@ export function DisconnectOverlay({
 
         {/* Error detail — only if present and short */}
         {(reconnectError || message) && (
-          <span className="text-[11px] text-status-error truncate max-w-[120px]" title={reconnectError || message || ""}>
+          <span
+            className="text-[11px] text-status-error truncate max-w-[120px]"
+            title={reconnectError || message || ""}
+          >
             {reconnectError || message}
           </span>
         )}

@@ -95,7 +95,14 @@ function MenuRow({ item, onClose }: { item: ContextMenuItem; onClose: () => void
           />
         )}
         <span className="flex-1 truncate">{item.label}</span>
-        {hasSubmenu && <ChevronRight size={14} strokeWidth={1.8} aria-hidden="true" className="-mr-1 text-text-muted" />}
+        {hasSubmenu && (
+          <ChevronRight
+            size={14}
+            strokeWidth={1.8}
+            aria-hidden="true"
+            className="-mr-1 text-text-muted"
+          />
+        )}
       </button>
 
       {hasSubmenu && open && (
@@ -141,8 +148,14 @@ export function ContextMenu({ items, position, onClose }: ContextMenuProps) {
     // viewport edge), so one measurement here is accurate.
     const rect = el.getBoundingClientRect();
     setCoords({
-      x: Math.max(VIEWPORT_MARGIN, Math.min(position.x, window.innerWidth - rect.width - VIEWPORT_MARGIN)),
-      y: Math.max(VIEWPORT_MARGIN, Math.min(position.y, window.innerHeight - rect.height - VIEWPORT_MARGIN)),
+      x: Math.max(
+        VIEWPORT_MARGIN,
+        Math.min(position.x, window.innerWidth - rect.width - VIEWPORT_MARGIN),
+      ),
+      y: Math.max(
+        VIEWPORT_MARGIN,
+        Math.min(position.y, window.innerHeight - rect.height - VIEWPORT_MARGIN),
+      ),
     });
   }, [position.x, position.y]);
 

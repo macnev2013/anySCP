@@ -27,10 +27,7 @@ function replacePane(
   };
 }
 
-function removePane(
-  node: LayoutNode,
-  targetSessionId: string,
-): LayoutNode | null {
+function removePane(node: LayoutNode, targetSessionId: string): LayoutNode | null {
   if (node.type === "pane") {
     return node.sessionId === targetSessionId ? null : node;
   }
@@ -44,11 +41,7 @@ function removePane(
   return { ...node, children: [newLeft, newRight] };
 }
 
-function updateRatioAtPath(
-  node: LayoutNode,
-  path: number[],
-  ratio: number,
-): LayoutNode {
+function updateRatioAtPath(node: LayoutNode, path: number[], ratio: number): LayoutNode {
   if (path.length === 0 && node.type === "split") {
     return { ...node, ratio };
   }
@@ -72,10 +65,7 @@ export function getTopDirection(node: LayoutNode): SplitDirection | null {
 }
 
 /** Find which tab a session belongs to. */
-function findTabForSession(
-  tabs: Map<string, Tab>,
-  sessionId: string,
-): string | null {
+function findTabForSession(tabs: Map<string, Tab>, sessionId: string): string | null {
   for (const [tabId, tab] of tabs) {
     if (containsSession(tab.layout, sessionId)) return tabId;
   }
@@ -84,7 +74,9 @@ function findTabForSession(
 
 function containsSession(node: LayoutNode, sessionId: string): boolean {
   if (node.type === "pane") return node.sessionId === sessionId;
-  return containsSession(node.children[0], sessionId) || containsSession(node.children[1], sessionId);
+  return (
+    containsSession(node.children[0], sessionId) || containsSession(node.children[1], sessionId)
+  );
 }
 
 /** Collect all session IDs from a layout tree. */

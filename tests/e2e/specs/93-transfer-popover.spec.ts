@@ -15,62 +15,64 @@ const POPOVER = "[aria-label='Transfer items']";
 const CLOSE_BTN = "[aria-label='Close transfers']";
 
 interface TransferOverrides {
-    transfer_id: string;
-    status?: unknown;
-    bytes_transferred?: number;
+  transfer_id: string;
+  status?: unknown;
+  bytes_transferred?: number;
 }
 
 async function emitTransfer(o: TransferOverrides): Promise<void> {
-    await browser.execute(async (over: TransferOverrides) => {
-        const fn = (window as unknown as {
-            __e2eEmitTransfer?: (event: string, payload: unknown) => Promise<void>;
-        }).__e2eEmitTransfer;
-        if (!fn) throw new Error("__e2eEmitTransfer not registered");
-        await fn("sftp:transfer", {
-            transfer_id: over.transfer_id,
-            sftp_session_id: "sess-1",
-            name: "big-file.bin",
-            direction: "Upload",
-            status: over.status ?? "InProgress",
-            error: null,
-            bytes_transferred: over.bytes_transferred ?? 1,
-            total_bytes: 1_000_000,
-            files_done: 0,
-            files_total: 1,
-            speed_bps: 1000,
-            eta_secs: 60,
-            created_at: 1_700_000_000,
-        });
-    }, o);
+  await browser.execute(async (over: TransferOverrides) => {
+    const fn = (
+      window as unknown as {
+        __e2eEmitTransfer?: (event: string, payload: unknown) => Promise<void>;
+      }
+    ).__e2eEmitTransfer;
+    if (!fn) throw new Error("__e2eEmitTransfer not registered");
+    await fn("sftp:transfer", {
+      transfer_id: over.transfer_id,
+      sftp_session_id: "sess-1",
+      name: "big-file.bin",
+      direction: "Upload",
+      status: over.status ?? "InProgress",
+      error: null,
+      bytes_transferred: over.bytes_transferred ?? 1,
+      total_bytes: 1_000_000,
+      files_done: 0,
+      files_total: 1,
+      speed_bps: 1000,
+      eta_secs: 60,
+      created_at: 1_700_000_000,
+    });
+  }, o);
 }
 
 describe("Transfer popover — no reopen on progress (issue #88)", () => {
-    beforeEach(async () => {
-        await resetApp();
-        await waitForDashboard();
-    });
+  beforeEach(async () => {
+    await resetApp();
+    await waitForDashboard();
+  });
 
-    it("stays closed after the user dismisses it during an active transfer", async () => {
-        // Nothing in flight → popover is closed.
-        await expect($(POPOVER)).not.toBeExisting();
+  it("stays closed after the user dismisses it during an active transfer", async () => {
+    // Nothing in flight → popover is closed.
+    await expect($(POPOVER)).not.toBeExisting();
 
-        // First event for a new transfer → auto-opens.
-        await emitTransfer({ transfer_id: "t1", bytes_transferred: 1 });
-        await expect($(POPOVER)).toBeExisting();
+    // First event for a new transfer → auto-opens.
+    await emitTransfer({ transfer_id: "t1", bytes_transferred: 1 });
+    await expect($(POPOVER)).toBeExisting();
 
-        // User closes it.
-        await (await $(CLOSE_BTN)).click();
-        await expect($(POPOVER)).not.toBeExisting();
+    // User closes it.
+    await (await $(CLOSE_BTN)).click();
+    await expect($(POPOVER)).not.toBeExisting();
 
-        // Further progress events for the SAME transfer must NOT reopen it.
-        for (let i = 2; i <= 5; i++) {
-            await emitTransfer({ transfer_id: "t1", bytes_transferred: i * 100_000 });
-        }
-        await browser.pause(800); // give any stray re-render time to happen
-        await expect($(POPOVER)).not.toBeExisting();
+    // Further progress events for the SAME transfer must NOT reopen it.
+    for (let i = 2; i <= 5; i++) {
+      await emitTransfer({ transfer_id: "t1", bytes_transferred: i * 100_000 });
+    }
+    await browser.pause(800); // give any stray re-render time to happen
+    await expect($(POPOVER)).not.toBeExisting();
 
-        // A genuinely new transfer should still auto-open (feature intact).
-        await emitTransfer({ transfer_id: "t2", bytes_transferred: 1 });
-        await expect($(POPOVER)).toBeExisting();
-    });
+    // A genuinely new transfer should still auto-open (feature intact).
+    await emitTransfer({ transfer_id: "t2", bytes_transferred: 1 });
+    await expect($(POPOVER)).toBeExisting();
+  });
 });

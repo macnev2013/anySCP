@@ -23,10 +23,13 @@ export function PaneHeader({ sessionId, tabId }: PaneHeaderProps) {
 
   const status = session.status;
   const dotColor =
-    status === "Connected"    ? "bg-status-connected" :
-    status === "Connecting"   ? "bg-status-connecting motion-safe:animate-pulse" :
-    status === "Error"        ? "bg-status-error" :
-                                "bg-status-disconnected";
+    status === "Connected"
+      ? "bg-status-connected"
+      : status === "Connecting"
+        ? "bg-status-connecting motion-safe:animate-pulse"
+        : status === "Error"
+          ? "bg-status-error"
+          : "bg-status-disconnected";
 
   const handleSplit = (direction: "horizontal" | "vertical") => {
     void (async () => {
@@ -47,7 +50,9 @@ export function PaneHeader({ sessionId, tabId }: PaneHeaderProps) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("ssh_disconnect", { sessionId });
-      } catch { /* already disconnected */ }
+      } catch {
+        /* already disconnected */
+      }
 
       const store = useSessionStore.getState();
       if (hasSplits) {
@@ -77,9 +82,7 @@ export function PaneHeader({ sessionId, tabId }: PaneHeaderProps) {
       className={[
         "flex items-center h-8 px-2.5 gap-2.5 shrink-0 no-select",
         "border-b transition-colors duration-[var(--duration-fast)]",
-        isActive
-          ? "bg-bg-surface/80 border-border/60"
-          : "bg-bg-surface/40 border-border/30",
+        isActive ? "bg-bg-surface/80 border-border/60" : "bg-bg-surface/40 border-border/30",
       ].join(" ")}
     >
       {/* Status dot */}
@@ -100,18 +103,30 @@ export function PaneHeader({ sessionId, tabId }: PaneHeaderProps) {
       <div
         className={[
           "flex items-center gap-0.5 transition-opacity duration-[var(--duration-fast)]",
-          isActive ? "opacity-60 group-hover/pane:opacity-100" : "opacity-0 group-hover/pane:opacity-100",
+          isActive
+            ? "opacity-60 group-hover/pane:opacity-100"
+            : "opacity-0 group-hover/pane:opacity-100",
         ].join(" ")}
       >
         {/* Split horizontal */}
-        <button type="button" onClick={() => handleSplit("horizontal")} className={btnClass}
-          aria-label="Split right" title="Split right (⌘D)">
+        <button
+          type="button"
+          onClick={() => handleSplit("horizontal")}
+          className={btnClass}
+          aria-label="Split right"
+          title="Split right (⌘D)"
+        >
           <Columns2 size={13} strokeWidth={1.8} aria-hidden="true" />
         </button>
 
         {/* Split vertical */}
-        <button type="button" onClick={() => handleSplit("vertical")} className={btnClass}
-          aria-label="Split down" title="Split down (⇧⌘D)">
+        <button
+          type="button"
+          onClick={() => handleSplit("vertical")}
+          className={btnClass}
+          aria-label="Split down"
+          title="Split down (⇧⌘D)"
+        >
           <Rows2 size={13} strokeWidth={1.8} aria-hidden="true" />
         </button>
 
@@ -139,9 +154,13 @@ export function PaneHeader({ sessionId, tabId }: PaneHeaderProps) {
 
         {/* Close pane */}
         {hasSplits && (
-          <button type="button" onClick={handleClose}
+          <button
+            type="button"
+            onClick={handleClose}
             className="inline-flex items-center justify-center w-5 h-5 rounded text-text-muted hover:text-status-error hover:bg-status-error/10 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            aria-label="Close pane" title="Close pane (⌘W)">
+            aria-label="Close pane"
+            title="Close pane (⌘W)"
+          >
             <X size={12} strokeWidth={2} aria-hidden="true" />
           </button>
         )}

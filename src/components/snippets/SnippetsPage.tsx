@@ -1,10 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Search, Plus, FolderPlus, ArrowLeft, Code } from "lucide-react";
 import { useSnippetsStore } from "../../stores/snippets-store";
 import { useSessionStore } from "../../stores/session-store";
@@ -94,9 +88,7 @@ export function SnippetsPage() {
     return result;
   }, [snippets, searchResults, searchQuery, selectedFolderId]);
 
-  const activeFolder = selectedFolderId
-    ? folders.find((f) => f.id === selectedFolderId)
-    : null;
+  const activeFolder = selectedFolderId ? folders.find((f) => f.id === selectedFolderId) : null;
 
   // ─── Execute handler ─────────────────────────────────────────────────────────
 
@@ -227,20 +219,20 @@ export function SnippetsPage() {
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
-  const editModalSnippet =
-    editingSnippet === "__new__"
-      ? null
-      : (editingSnippet as Snippet | null);
+  const editModalSnippet = editingSnippet === "__new__" ? null : (editingSnippet as Snippet | null);
 
   return (
     <>
       <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
         <div className="max-w-4xl w-full mx-auto px-8 py-8 flex flex-col gap-8">
-
           {/* Page title */}
           <div>
-            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">Snippets</h1>
-            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">Save frequently used commands, organize them into folders, and execute with one click</p>
+            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">
+              Snippets
+            </h1>
+            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
+              Save frequently used commands, organize them into folders, and execute with one click
+            </p>
           </div>
 
           {/* Search bar */}
@@ -320,9 +312,7 @@ export function SnippetsPage() {
                     folder={folder}
                     snippetCount={snippetCountByFolder[folder.id] ?? 0}
                     isSelected={selectedFolderId === folder.id}
-                    onSelect={(id) =>
-                      setSelectedFolderId((prev) => (prev === id ? null : id))
-                    }
+                    onSelect={(id) => setSelectedFolderId((prev) => (prev === id ? null : id))}
                     onDelete={(id) => void handleDeleteFolder(id)}
                   />
                 ))}

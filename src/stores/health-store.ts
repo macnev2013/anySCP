@@ -5,13 +5,7 @@ import type { HostHealthCheckResult } from "../types";
 // states (`idle` before any check, `checking` while in flight, `error` for IPC
 // failures) on top of the four backend outcomes.
 export type HealthStatus =
-  | "idle"
-  | "checking"
-  | "reachable"
-  | "dnsFailed"
-  | "portClosed"
-  | "sshFailed"
-  | "error";
+  "idle" | "checking" | "reachable" | "dnsFailed" | "portClosed" | "sshFailed" | "error";
 
 export interface HostHealth {
   status: HealthStatus;
@@ -38,8 +32,7 @@ export const useHealthStore = create<HealthState>((set, get) => ({
     // so this can't be defeated by a stale React closure.
     if (get().byHostId[hostId]?.status === "checking") return;
 
-    const setHealth = (h: HostHealth) =>
-      set((s) => ({ byHostId: { ...s.byHostId, [hostId]: h } }));
+    const setHealth = (h: HostHealth) => set((s) => ({ byHostId: { ...s.byHostId, [hostId]: h } }));
 
     setHealth({ status: "checking", message: "Pinging host...", latencyMs: null });
     try {

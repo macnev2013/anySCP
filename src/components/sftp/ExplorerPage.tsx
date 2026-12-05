@@ -16,9 +16,14 @@ interface ExplorerPageProps {
   isActive?: boolean;
 }
 
-export function ExplorerPage({ sftpSessionId, transport = "sftp", s3SessionId, isActive = true }: ExplorerPageProps) {
-  const sftpSession = useSftpStore((s) => sftpSessionId ? s.sessions.get(sftpSessionId) : null);
-  const s3Session = useS3Store((s) => s3SessionId ? s.sessions.get(s3SessionId) : null);
+export function ExplorerPage({
+  sftpSessionId,
+  transport = "sftp",
+  s3SessionId,
+  isActive = true,
+}: ExplorerPageProps) {
+  const sftpSession = useSftpStore((s) => (sftpSessionId ? s.sessions.get(sftpSessionId) : null));
+  const s3Session = useS3Store((s) => (s3SessionId ? s.sessions.get(s3SessionId) : null));
 
   const baseLabel = sftpSession?.label ?? s3Session?.label ?? "Explorer";
   // Surface SCP fallback subtly so the user understands why server-side
@@ -32,8 +37,16 @@ export function ExplorerPage({ sftpSessionId, transport = "sftp", s3SessionId, i
       <div className="flex flex-col flex-1 min-h-0 rounded-lg overflow-hidden border border-border/60">
         {/* Pane header — matching terminal pane style */}
         <div className="flex items-center h-8 px-2.5 gap-2.5 shrink-0 no-select bg-bg-surface/80 border-b border-border/60">
-          <Icon size={14} strokeWidth={1.8} className="shrink-0 text-status-connected" aria-hidden="true" />
-          <span className="text-[11px] font-mono truncate flex-1 min-w-0 text-text-primary leading-none" title={label}>
+          <Icon
+            size={14}
+            strokeWidth={1.8}
+            className="shrink-0 text-status-connected"
+            aria-hidden="true"
+          />
+          <span
+            className="text-[11px] font-mono truncate flex-1 min-w-0 text-text-primary leading-none"
+            title={label}
+          >
             {label}
           </span>
         </div>
@@ -43,7 +56,9 @@ export function ExplorerPage({ sftpSessionId, transport = "sftp", s3SessionId, i
           className="flex-1 min-h-0 bg-bg-base"
           data-explorer-transport={sftpSessionId ? transport : s3SessionId ? "s3" : undefined}
         >
-          {sftpSessionId && <ExplorerView sessionId={sftpSessionId} transport={transport} isActive={isActive} />}
+          {sftpSessionId && (
+            <ExplorerView sessionId={sftpSessionId} transport={transport} isActive={isActive} />
+          )}
           {s3SessionId && <S3Browser sessionId={s3SessionId} isActive={isActive} />}
         </div>
       </div>

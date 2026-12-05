@@ -108,19 +108,23 @@ export function ModalShell({
   if (!open) return null;
 
   // Icon container — built-in accent/danger, or fully custom.
-  const iconContainer = iconNode ?? (Icon ? (
-    <div className={[
-      "flex items-center justify-center w-8 h-8 rounded-lg shrink-0",
-      iconVariant === "danger" ? "bg-status-error/10" : "bg-accent/10",
-    ].join(" ")}>
-      <Icon
-        size={16}
-        strokeWidth={1.8}
-        className={iconVariant === "danger" ? "text-status-error" : "text-accent"}
-        aria-hidden="true"
-      />
-    </div>
-  ) : null);
+  const iconContainer =
+    iconNode ??
+    (Icon ? (
+      <div
+        className={[
+          "flex items-center justify-center w-8 h-8 rounded-lg shrink-0",
+          iconVariant === "danger" ? "bg-status-error/10" : "bg-accent/10",
+        ].join(" ")}
+      >
+        <Icon
+          size={16}
+          strokeWidth={1.8}
+          className={iconVariant === "danger" ? "text-status-error" : "text-accent"}
+          aria-hidden="true"
+        />
+      </div>
+    ) : null);
 
   const hasFooter = footer !== undefined || footerStart !== undefined;
 
@@ -177,19 +181,20 @@ export function ModalShell({
         </div>
 
         {/* ── Body ── */}
-        <div className={[
-          "px-6 py-4",
-          scrollable ? "overflow-y-auto flex-1 min-h-0" : "",
-        ].join(" ")}>
+        <div
+          className={["px-6 py-4", scrollable ? "overflow-y-auto flex-1 min-h-0" : ""].join(" ")}
+        >
           {children}
         </div>
 
         {/* ── Footer ── */}
         {hasFooter && (
-          <div className={[
-            "px-6 py-3 flex items-center gap-2 border-t border-border shrink-0",
-            footerStart ? "justify-between" : "justify-end",
-          ].join(" ")}>
+          <div
+            className={[
+              "px-6 py-3 flex items-center gap-2 border-t border-border shrink-0",
+              footerStart ? "justify-between" : "justify-end",
+            ].join(" ")}
+          >
             {footerStart && <div>{footerStart}</div>}
             <div className="flex items-center gap-2">{footer}</div>
           </div>

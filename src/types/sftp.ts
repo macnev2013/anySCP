@@ -41,11 +41,7 @@ export interface TransferEvent {
 }
 
 export type TransferStatusValue =
-  | "Queued"
-  | "InProgress"
-  | "Completed"
-  | { Failed: string }
-  | "Cancelled";
+  "Queued" | "InProgress" | "Completed" | { Failed: string } | "Cancelled";
 
 // ─── Deprecated ───────────────────────────────────────────────────────────────
 
@@ -65,8 +61,4 @@ export interface TransferProgress {
 /**
  * @deprecated Use TransferStatusValue instead. Kept for backward compatibility.
  */
-export type TransferStatus =
-  | "InProgress"
-  | "Completed"
-  | { Failed: string }
-  | "Cancelled";
+export type TransferStatus = "InProgress" | "Completed" | { Failed: string } | "Cancelled";

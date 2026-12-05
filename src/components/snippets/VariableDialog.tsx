@@ -87,19 +87,34 @@ export function VariableDialog({ snippet, onExecute, onCancel }: VariableDialogP
         </>
       }
     >
-      <form id="variable-dialog-form" onSubmit={(e) => { e.preventDefault(); handleExecute(); }} className="flex flex-col gap-4">
+      <form
+        id="variable-dialog-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleExecute();
+        }}
+        className="flex flex-col gap-4"
+      >
         {snippet.is_dangerous && (
           <div className="flex items-start gap-2.5 p-3 rounded-lg bg-status-error/10 border border-status-error/30">
-            <AlertTriangle size={16} strokeWidth={2} className="text-status-error shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertTriangle
+              size={16}
+              strokeWidth={2}
+              className="text-status-error shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <p className="text-[length:var(--text-xs)] text-status-error leading-relaxed">
-              This snippet is flagged as dangerous. Review the resolved command carefully before execution.
+              This snippet is flagged as dangerous. Review the resolved command carefully before
+              execution.
             </p>
           </div>
         )}
 
         {builtinVars.length > 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">Auto-filled</p>
+            <p className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">
+              Auto-filled
+            </p>
             {builtinVars.map((name) => {
               const resolved = resolveBuiltin(name, session) ?? "(no active session)";
               return (
@@ -119,7 +134,9 @@ export function VariableDialog({ snippet, onExecute, onCancel }: VariableDialogP
         {userVarNames.length > 0 && (
           <div className="flex flex-col gap-3">
             {builtinVars.length > 0 && (
-              <p className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">Variables</p>
+              <p className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">
+                Variables
+              </p>
             )}
             {userVarNames.map((name) => {
               const meta = variableMeta.find((v) => v.name === name);
@@ -134,18 +151,31 @@ export function VariableDialog({ snippet, onExecute, onCancel }: VariableDialogP
                 <div key={name}>
                   <label className={labelClass}>
                     {label}
-                    {required && <span className="text-status-error ml-1" aria-label="required">*</span>}
+                    {required && (
+                      <span className="text-status-error ml-1" aria-label="required">
+                        *
+                      </span>
+                    )}
                   </label>
                   {options && options.length > 0 ? (
                     <CustomSelect
                       value={values[name] ?? ""}
                       onChange={(v) => setValue(name, v)}
                       placeholder="— select —"
-                      options={[{ value: "", label: "— select —" }, ...options.map((opt) => ({ value: opt, label: opt }))]}
+                      options={[
+                        { value: "", label: "— select —" },
+                        ...options.map((opt) => ({ value: opt, label: opt })),
+                      ]}
                     />
                   ) : (
                     <input
-                      ref={isFirst ? (el) => { firstInputRef.current = el; } : undefined}
+                      ref={
+                        isFirst
+                          ? (el) => {
+                              firstInputRef.current = el;
+                            }
+                          : undefined
+                      }
                       type="text"
                       value={values[name] ?? ""}
                       onChange={(e) => setValue(name, e.target.value)}

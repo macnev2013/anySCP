@@ -57,7 +57,11 @@ describe("FilePropertiesDialog", () => {
 
     fireEvent.click(applyBtn());
     await vi.waitFor(() => expect(onApply).toHaveBeenCalled());
-    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ id: "/home/user/file.txt" }), 0o755, false);
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "/home/user/file.txt" }),
+      0o755,
+      false,
+    );
   });
 
   it("preserves the setuid bit when editing a setuid file's rwx", async () => {
@@ -107,7 +111,12 @@ describe("FilePropertiesDialog", () => {
 
   it("disables Apply until something changes, then enables it", () => {
     render(
-      <FilePropertiesDialog entry={makeEntry()} capabilities={CAPS} onApplyPermissions={vi.fn()} onClose={() => {}} />,
+      <FilePropertiesDialog
+        entry={makeEntry()}
+        capabilities={CAPS}
+        onApplyPermissions={vi.fn()}
+        onClose={() => {}}
+      />,
     );
     expect(applyBtn()).toBeDisabled();
     fireEvent.click(screen.getByTestId("perm-otherW"));
@@ -199,13 +208,20 @@ describe("FilePropertiesDialog", () => {
 
     fireEvent.click(screen.getByTestId("perm-recursive"));
     // Recursive drops special bits across the tree — the notice must say so.
-    expect(screen.getByTestId("perm-special-bits")).toHaveTextContent("dropped on a recursive apply");
+    expect(screen.getByTestId("perm-special-bits")).toHaveTextContent(
+      "dropped on a recursive apply",
+    );
   });
 
   it("does NOT clobber an in-progress edit when the parent re-renders with the same permissions", () => {
     const entryV1 = makeEntry({ permissions: 0o644, permissionsDisplay: "rw-r--r--" });
     const { rerender } = render(
-      <FilePropertiesDialog entry={entryV1} capabilities={CAPS} onApplyPermissions={vi.fn()} onClose={() => {}} />,
+      <FilePropertiesDialog
+        entry={entryV1}
+        capabilities={CAPS}
+        onApplyPermissions={vi.fn()}
+        onClose={() => {}}
+      />,
     );
     // User edits the octal field mid-flight.
     fireEvent.change(octalInput(), { target: { value: "700" } });

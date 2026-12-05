@@ -17,11 +17,7 @@ export interface HostConfig {
 }
 
 export type ConnectionStatus =
-  | "Connecting"
-  | "Connected"
-  | "Disconnecting"
-  | "Disconnected"
-  | "Error";
+  "Connecting" | "Connected" | "Disconnecting" | "Disconnected" | "Error";
 
 export interface Session {
   id: SessionId;
@@ -66,8 +62,8 @@ export interface SavedHost {
   key_path: string | null;
   color: string | null;
   notes: string | null;
-  environment: string | null;          // "production" | "staging" | "dev" | "testing"
-  os_type: string | null;              // "linux" | "macos" | "windows" | "freebsd"
+  environment: string | null; // "production" | "staging" | "dev" | "testing"
+  os_type: string | null; // "linux" | "macos" | "windows" | "freebsd"
   startup_command: string | null;
   proxy_jump: string | null;
   /** Id of another saved host to tunnel through (ProxyJump). */
@@ -141,8 +137,7 @@ export interface ImportResult {
 }
 
 export type StoredCredential =
-  | { type: "Password"; password: string }
-  | { type: "KeyPassphrase"; passphrase: string };
+  { type: "Password"; password: string } | { type: "KeyPassphrase"; passphrase: string };
 
 // ─── Duplicate ────────────────────────────────────────────────────────────────
 

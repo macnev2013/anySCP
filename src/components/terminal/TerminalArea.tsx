@@ -26,8 +26,7 @@ export function TerminalPane({ sessionId, tabId }: { sessionId: string; tabId: s
   const setActiveSession = useSessionStore((s) => s.setActiveSession);
   const searchOpen = useTerminalSearchStore((s) => s.openSessions.has(sessionId));
 
-  const showOverlay =
-    session?.status === "Disconnected" || session?.status === "Error";
+  const showOverlay = session?.status === "Disconnected" || session?.status === "Error";
 
   // When zoomed, this pane expands to fill the entire tab area
   // while staying in the same DOM tree (no remount).
@@ -37,12 +36,12 @@ export function TerminalPane({ sessionId, tabId }: { sessionId: string; tabId: s
       className={[
         "group/pane flex flex-col rounded-lg overflow-hidden border",
         "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
-        isZoomed
-          ? "fixed-zoom absolute inset-0 z-30 border-accent/40"
-          : "relative h-full w-full",
+        isZoomed ? "fixed-zoom absolute inset-0 z-30 border-accent/40" : "relative h-full w-full",
         !isZoomed && isActive && hasSplits
           ? "border-accent/40 shadow-[0_0_0_1px_oklch(var(--accent)/.12)]"
-          : !isZoomed ? "border-border/60" : "",
+          : !isZoomed
+            ? "border-border/60"
+            : "",
       ].join(" ")}
       onClick={() => {
         if (!isActive) setActiveSession(sessionId);

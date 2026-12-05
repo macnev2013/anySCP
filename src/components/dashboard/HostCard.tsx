@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Activity, Pencil, TerminalSquare, Copy, Trash2, FolderOpen, Waypoints } from "lucide-react";
+import {
+  Activity,
+  Pencil,
+  TerminalSquare,
+  Copy,
+  Trash2,
+  FolderOpen,
+  Waypoints,
+} from "lucide-react";
 import type { SavedHost } from "../../types";
 import { CardActionButton, CardActionStrip } from "./CardActionButton";
 import { relativeTime } from "../../utils/time";
@@ -50,16 +58,16 @@ type EnvironmentValue = "production" | "staging" | "dev" | "testing";
 
 const ENV_BADGE_CLASSES: Record<EnvironmentValue, string> = {
   production: "bg-[oklch(0.650_0.200_25/0.15)] text-[oklch(0.650_0.200_25)]",
-  staging:    "bg-[oklch(0.750_0.160_80/0.15)] text-[oklch(0.750_0.160_80)]",
-  dev:        "bg-[oklch(0.720_0.180_155/0.15)] text-[oklch(0.720_0.180_155)]",
-  testing:    "bg-[oklch(0.700_0.150_250/0.15)] text-[oklch(0.700_0.150_250)]",
+  staging: "bg-[oklch(0.750_0.160_80/0.15)] text-[oklch(0.750_0.160_80)]",
+  dev: "bg-[oklch(0.720_0.180_155/0.15)] text-[oklch(0.720_0.180_155)]",
+  testing: "bg-[oklch(0.700_0.150_250/0.15)] text-[oklch(0.700_0.150_250)]",
 };
 
 const ENV_LABELS: Record<EnvironmentValue, string> = {
   production: "PROD",
-  staging:    "STAGE",
-  dev:        "DEV",
-  testing:    "TEST",
+  staging: "STAGE",
+  dev: "DEV",
+  testing: "TEST",
 };
 
 function isEnvironmentValue(val: string): val is EnvironmentValue {
@@ -68,7 +76,14 @@ function isEnvironmentValue(val: string): val is EnvironmentValue {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function HostCard({ host, onConnect, onExplore, onEdit, onDelete, onDuplicate }: HostCardProps) {
+export function HostCard({
+  host,
+  onConnect,
+  onExplore,
+  onEdit,
+  onDelete,
+  onDuplicate,
+}: HostCardProps) {
   const displayName = host.label || host.host;
   const avatarColor = host.color || getHostColor(host.host);
   const initial = displayName.charAt(0).toUpperCase();
@@ -83,7 +98,7 @@ export function HostCard({ host, onConnect, onExplore, onEdit, onDelete, onDupli
   // Resolve the ProxyJump / tunnel host (if any) for the "via …" badge.
   const jumpHost = useHostsStore((s) =>
     host.proxy_jump_host_id
-      ? s.hosts.find((h) => h.id === host.proxy_jump_host_id) ?? null
+      ? (s.hosts.find((h) => h.id === host.proxy_jump_host_id) ?? null)
       : null,
   );
   const jumpLabel = jumpHost ? jumpHost.label || jumpHost.host : null;
@@ -186,7 +201,6 @@ export function HostCard({ host, onConnect, onExplore, onEdit, onDelete, onDupli
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         ].join(" ")}
       >
-
         {/* Color accent gradient */}
         <div
           className="absolute inset-0 pointer-events-none -z-10 opacity-70 group-hover:opacity-100 transition-opacity duration-[var(--duration-fast)]"
@@ -284,7 +298,6 @@ export function HostCard({ host, onConnect, onExplore, onEdit, onDelete, onDupli
             {healthLabel}
           </p>
         </div>
-
       </div>
 
       {contextMenu && (

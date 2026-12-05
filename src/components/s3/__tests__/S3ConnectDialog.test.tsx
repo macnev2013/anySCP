@@ -25,8 +25,7 @@ const SAVED_MINIO: S3Connection = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-const endpointInput = () =>
-  screen.getByTestId("s3-dialog-endpoint") as HTMLInputElement;
+const endpointInput = () => screen.getByTestId("s3-dialog-endpoint") as HTMLInputElement;
 
 describe("S3ConnectDialog — provider presets vs saved values", () => {
   beforeEach(() => {

@@ -186,14 +186,16 @@ export function SnippetEditModal({
     // Preserve existing metadata, add new ones, remove stale ones
     const updated: SnippetVariable[] = names.map((name) => {
       const found = existing.find((v) => v.name === name);
-      return found ?? {
-        name,
-        label: null,
-        default_value: null,
-        placeholder: null,
-        options: null,
-        required: false,
-      };
+      return (
+        found ?? {
+          name,
+          label: null,
+          default_value: null,
+          placeholder: null,
+          options: null,
+          required: false,
+        }
+      );
     });
     setVariableMeta(updated);
   }, []);
@@ -224,8 +226,14 @@ export function SnippetEditModal({
   const handleSave = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!form.name.trim()) { setError("Name is required"); return; }
-      if (!form.command.trim()) { setError("Command is required"); return; }
+      if (!form.name.trim()) {
+        setError("Name is required");
+        return;
+      }
+      if (!form.command.trim()) {
+        setError("Command is required");
+        return;
+      }
       setSaving(true);
       setError(null);
       try {
@@ -238,7 +246,6 @@ export function SnippetEditModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [form, variableMeta, onSave],
   );
-
 
   if (!open) return null;
 
@@ -279,154 +286,157 @@ export function SnippetEditModal({
       }
     >
       <form id="snippet-edit-form" onSubmit={handleSave} className="flex flex-col gap-5">
-          {/* Name */}
+        {/* Name */}
+        <div>
+          <label className={labelClass}>
+            Name <span className="text-status-error">*</span>
+          </label>
+          <input
+            ref={nameRef}
+            data-testid="snippet-modal-name"
+            type="text"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="e.g., Restart Nginx"
+            disabled={saving}
+            required
+            className={inputClass}
+          />
+        </div>
+
+        {/* Command */}
+        <div>
+          <label className={labelClass}>
+            Command <span className="text-status-error">*</span>
+          </label>
+          <textarea
+            data-testid="snippet-modal-command"
+            value={form.command}
+            onChange={(e) => handleCommandChange(e.target.value)}
+            placeholder="e.g., sudo systemctl restart {{service}}"
+            disabled={saving}
+            required
+            rows={4}
+            className={[inputClass, "font-mono resize-y min-h-[4rem]"].join(" ")}
+          />
+          <p className="mt-1 text-[11px] text-text-muted">
+            Use <span className="font-mono text-accent">{"{{variable_name}}"}</span> syntax to
+            define variables.
+          </p>
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className={labelClass}>Description</label>
+          <textarea
+            value={form.description ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value || null }))}
+            placeholder="Optional — describe what this snippet does"
+            disabled={saving}
+            rows={2}
+            className={[inputClass, "resize-y min-h-[3rem]"].join(" ")}
+          />
+        </div>
+
+        {/* Folder + Tags row */}
+        <div className="grid grid-cols-2 gap-4">
+          {/* Folder */}
           <div>
-            <label className={labelClass}>
-              Name <span className="text-status-error">*</span>
-            </label>
-            <input
-              ref={nameRef}
-              data-testid="snippet-modal-name"
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="e.g., Restart Nginx"
+            <label className={labelClass}>Folder</label>
+            <CustomSelect
+              value={form.folder_id ?? ""}
+              onChange={(v) => setForm((f) => ({ ...f, folder_id: v || null }))}
               disabled={saving}
-              required
+              placeholder="No folder"
+              options={[
+                { value: "", label: "No folder" },
+                ...folders.map((folder) => ({
+                  value: folder.id,
+                  label: folder.name,
+                })),
+              ]}
+            />
+          </div>
+
+          {/* Tags */}
+          <div>
+            <label className={labelClass}>Tags</label>
+            <input
+              type="text"
+              value={form.tags ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value || null }))}
+              placeholder="nginx, restart, devops"
+              disabled={saving}
               className={inputClass}
             />
           </div>
+        </div>
 
-          {/* Command */}
+        {/* Dangerous flag */}
+        <label className="flex items-start gap-3 cursor-pointer group">
+          <input
+            type="checkbox"
+            checked={form.is_dangerous}
+            onChange={(e) => setForm((f) => ({ ...f, is_dangerous: e.target.checked }))}
+            disabled={saving}
+            className="mt-0.5 w-4 h-4 rounded accent-accent"
+          />
           <div>
-            <label className={labelClass}>
-              Command <span className="text-status-error">*</span>
-            </label>
-            <textarea
-              data-testid="snippet-modal-command"
-              value={form.command}
-              onChange={(e) => handleCommandChange(e.target.value)}
-              placeholder="e.g., sudo systemctl restart {{service}}"
-              disabled={saving}
-              required
-              rows={4}
-              className={[
-                inputClass,
-                "font-mono resize-y min-h-[4rem]",
-              ].join(" ")}
-            />
-            <p className="mt-1 text-[11px] text-text-muted">
-              Use <span className="font-mono text-accent">{"{{variable_name}}"}</span> syntax to define variables.
+            <span className="text-[length:var(--text-sm)] font-medium text-text-secondary group-hover:text-text-primary transition-colors duration-[var(--duration-fast)]">
+              Flag as dangerous
+            </span>
+            <p className="text-[length:var(--text-xs)] text-text-muted mt-0.5">
+              Requires confirmation before execution.
             </p>
           </div>
+        </label>
 
-          {/* Description */}
+        {/* Variables section — auto-detected */}
+        {variableMeta.length > 0 && (
           <div>
-            <label className={labelClass}>Description</label>
-            <textarea
-              value={form.description ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value || null }))}
-              placeholder="Optional — describe what this snippet does"
-              disabled={saving}
-              rows={2}
-              className={[inputClass, "resize-y min-h-[3rem]"].join(" ")}
-            />
-          </div>
-
-          {/* Folder + Tags row */}
-          <div className="grid grid-cols-2 gap-4">
-            {/* Folder */}
-            <div>
-              <label className={labelClass}>Folder</label>
-              <CustomSelect
-                value={form.folder_id ?? ""}
-                onChange={(v) => setForm((f) => ({ ...f, folder_id: v || null }))}
-                disabled={saving}
-                placeholder="No folder"
-                options={[
-                  { value: "", label: "No folder" },
-                  ...folders.map((folder) => ({
-                    value: folder.id,
-                    label: folder.name,
-                  })),
-                ]}
-              />
-            </div>
-
-            {/* Tags */}
-            <div>
-              <label className={labelClass}>Tags</label>
-              <input
-                type="text"
-                value={form.tags ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value || null }))}
-                placeholder="nginx, restart, devops"
-                disabled={saving}
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          {/* Dangerous flag */}
-          <label className="flex items-start gap-3 cursor-pointer group">
-            <input
-              type="checkbox"
-              checked={form.is_dangerous}
-              onChange={(e) => setForm((f) => ({ ...f, is_dangerous: e.target.checked }))}
-              disabled={saving}
-              className="mt-0.5 w-4 h-4 rounded accent-accent"
-            />
-            <div>
-              <span className="text-[length:var(--text-sm)] font-medium text-text-secondary group-hover:text-text-primary transition-colors duration-[var(--duration-fast)]">
-                Flag as dangerous
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">
+                Variables
               </span>
-              <p className="text-[length:var(--text-xs)] text-text-muted mt-0.5">
-                Requires confirmation before execution.
-              </p>
+              <span className="text-[11px] text-text-muted bg-bg-subtle border border-border rounded-full px-2 py-0.5">
+                {variableMeta.length} detected
+              </span>
             </div>
-          </label>
 
-          {/* Variables section — auto-detected */}
-          {variableMeta.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-text-muted">
-                  Variables
+            {/* Column headers */}
+            <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 px-3 mb-1">
+              {["Variable", "Label", "Default", "Options", "Req"].map((h) => (
+                <span
+                  key={h}
+                  className="text-[11px] font-medium uppercase tracking-wide text-text-muted"
+                >
+                  {h}
                 </span>
-                <span className="text-[11px] text-text-muted bg-bg-subtle border border-border rounded-full px-2 py-0.5">
-                  {variableMeta.length} detected
-                </span>
-              </div>
-
-              {/* Column headers */}
-              <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 px-3 mb-1">
-                {["Variable", "Label", "Default", "Options", "Req"].map((h) => (
-                  <span key={h} className="text-[11px] font-medium uppercase tracking-wide text-text-muted">
-                    {h}
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex flex-col gap-2">
-                {variableMeta.map((variable) => (
-                  <VariableRow
-                    key={variable.name}
-                    variable={variable}
-                    disabled={saving}
-                    onChange={(updated) =>
-                      setVariableMeta((prev) =>
-                        prev.map((v) => (v.name === updated.name ? updated : v)),
-                      )
-                    }
-                  />
-                ))}
-              </div>
+              ))}
             </div>
-          )}
 
+            <div className="flex flex-col gap-2">
+              {variableMeta.map((variable) => (
+                <VariableRow
+                  key={variable.name}
+                  variable={variable}
+                  disabled={saving}
+                  onChange={(updated) =>
+                    setVariableMeta((prev) =>
+                      prev.map((v) => (v.name === updated.name ? updated : v)),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {error && (
-          <p className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2" role="alert">
+          <p
+            className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2"
+            role="alert"
+          >
             {error}
           </p>
         )}

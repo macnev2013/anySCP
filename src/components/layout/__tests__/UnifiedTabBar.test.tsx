@@ -48,10 +48,7 @@ function seedTabs(tabs: UnifiedTab[], activeTabId: string) {
 }
 
 const middleClick = (el: Element) =>
-  fireEvent(
-    el,
-    new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }),
-  );
+  fireEvent(el, new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
 
 describe("UnifiedTabBar", () => {
   beforeEach(() => {
@@ -65,9 +62,7 @@ describe("UnifiedTabBar", () => {
 
     middleClick(screen.getByTestId(`tab-${snippetsTab.id}`));
 
-    await waitFor(() =>
-      expect(useTabStore.getState().tabs.has(snippetsTab.id)).toBe(false),
-    );
+    await waitFor(() => expect(useTabStore.getState().tabs.has(snippetsTab.id)).toBe(false));
   });
 
   it("ignores middle-click on the permanent hosts tab", async () => {

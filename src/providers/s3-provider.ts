@@ -7,9 +7,7 @@ export function toS3ExplorerEntry(e: S3Entry): ExplorerEntry {
     id: e.key,
     entryType: e.entry_type,
     size: e.size,
-    modified: e.last_modified
-      ? Math.floor(new Date(e.last_modified).getTime() / 1000)
-      : null,
+    modified: e.last_modified ? Math.floor(new Date(e.last_modified).getTime() / 1000) : null,
     permissionsDisplay: null,
     permissions: null,
     isSymlink: false,
@@ -34,10 +32,7 @@ const S3_CAPABILITIES: ProviderCapabilities = {
   canPresignUrl: true,
 };
 
-export function createS3Provider(
-  sessionId: string,
-  bucketName: string,
-): FileSystemProvider {
+export function createS3Provider(sessionId: string, bucketName: string): FileSystemProvider {
   return {
     type: "s3",
     sessionId,

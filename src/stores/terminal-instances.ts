@@ -191,7 +191,11 @@ function createEntry(sessionId: string): TerminalEntry {
     if (e.metaKey && !e.shiftKey && e.key === "k") return false;
     if (e.metaKey && e.key.toLowerCase() === "d") return false;
     if (e.metaKey && e.shiftKey && e.key === "Enter") return false;
-    if (e.metaKey && e.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key))
+    if (
+      e.metaKey &&
+      e.altKey &&
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
+    )
       return false;
     return true;
   });
@@ -253,7 +257,9 @@ export function disposeTerminal(sessionId: string): void {
   instances.delete(sessionId);
   unregisterSearchAddon(sessionId);
   if (typeof window !== "undefined") {
-    (window as unknown as { __e2eTerminals?: Map<string, XTerm> }).__e2eTerminals?.delete(sessionId);
+    (window as unknown as { __e2eTerminals?: Map<string, XTerm> }).__e2eTerminals?.delete(
+      sessionId,
+    );
   }
   if (entry.resizeTimer) clearTimeout(entry.resizeTimer);
   entry.element.parentElement?.removeChild(entry.element);

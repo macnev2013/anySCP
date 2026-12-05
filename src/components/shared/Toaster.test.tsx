@@ -36,9 +36,7 @@ describe("Toaster — progress toasts", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
 
-    expect(
-      screen.getByRole("button", { name: /show download progress/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /show download progress/i })).toBeInTheDocument();
   });
 
   it("minimizes to a glyph that still reports progress, and restores on click", () => {

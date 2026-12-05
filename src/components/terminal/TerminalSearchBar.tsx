@@ -121,28 +121,33 @@ export function TerminalSearchBar({ sessionId }: TerminalSearchBarProps) {
     addonRef.current = addon;
     if (!addon) return;
 
-    const disposable = addon.onDidChangeResults((e: { resultIndex: number; resultCount: number }) => {
-      setResults(sessionId, e.resultIndex + 1, e.resultCount);
-    });
+    const disposable = addon.onDidChangeResults(
+      (e: { resultIndex: number; resultCount: number }) => {
+        setResults(sessionId, e.resultIndex + 1, e.resultCount);
+      },
+    );
 
     return () => disposable.dispose();
   }, [sessionId, setResults]);
 
-  const doSearch = useCallback((term: string, incremental: boolean) => {
-    const addon = addonRef.current ?? getSearchAddon(sessionId);
-    addonRef.current = addon;
-    if (!addon || !term) {
-      addon?.clearDecorations();
-      setResults(sessionId, 0, 0);
-      return;
-    }
-    addon.findNext(term, {
-      caseSensitive,
-      regex,
-      incremental,
-      decorations: getDecorations(),
-    });
-  }, [sessionId, caseSensitive, regex, setResults]);
+  const doSearch = useCallback(
+    (term: string, incremental: boolean) => {
+      const addon = addonRef.current ?? getSearchAddon(sessionId);
+      addonRef.current = addon;
+      if (!addon || !term) {
+        addon?.clearDecorations();
+        setResults(sessionId, 0, 0);
+        return;
+      }
+      addon.findNext(term, {
+        caseSensitive,
+        regex,
+        incremental,
+        decorations: getDecorations(),
+      });
+    },
+    [sessionId, caseSensitive, regex, setResults],
+  );
 
   // Re-search when toggles change
   useEffect(() => {
@@ -157,12 +162,14 @@ export function TerminalSearchBar({ sessionId }: TerminalSearchBarProps) {
 
   const handleNext = () => {
     const addon = addonRef.current ?? getSearchAddon(sessionId);
-    if (addon && query) addon.findNext(query, { caseSensitive, regex, decorations: getDecorations() });
+    if (addon && query)
+      addon.findNext(query, { caseSensitive, regex, decorations: getDecorations() });
   };
 
   const handlePrev = () => {
     const addon = addonRef.current ?? getSearchAddon(sessionId);
-    if (addon && query) addon.findPrevious(query, { caseSensitive, regex, decorations: getDecorations() });
+    if (addon && query)
+      addon.findPrevious(query, { caseSensitive, regex, decorations: getDecorations() });
   };
 
   const handleClose = () => {

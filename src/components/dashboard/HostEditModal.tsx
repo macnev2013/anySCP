@@ -76,8 +76,7 @@ function extractError(err: unknown, fallback: string): string {
 }
 
 function savedHostToForm(host: SavedHost): FormState {
-  const authType: AuthType =
-    host.auth_type === "privateKey" ? "privateKey" : "password";
+  const authType: AuthType = host.auth_type === "privateKey" ? "privateKey" : "password";
   return {
     label: host.label ?? "",
     host: host.host,
@@ -170,10 +169,15 @@ export function HostEditModal() {
         const { invoke } = await import("@tauri-apps/api/core");
         const keys = await invoke<import("../../types").SshKeyInfo[]>("list_ssh_keys");
         if (!cancelled) setSshKeys(keys);
-      } catch { /* non-fatal */ }
-      finally { sshKeysLoaded.current = true; }
+      } catch {
+        /* non-fatal */
+      } finally {
+        sshKeysLoaded.current = true;
+      }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // ── Load host data when modal opens ────────────────────────────────────────
@@ -194,8 +198,12 @@ export function HostEditModal() {
     setTunnelEnabled(false);
 
     // Load groups + hosts (for the tunnel dropdown) in parallel
-    loadGroups().catch(() => {/* non-fatal */});
-    loadHosts().catch(() => {/* non-fatal */});
+    loadGroups().catch(() => {
+      /* non-fatal */
+    });
+    loadHosts().catch(() => {
+      /* non-fatal */
+    });
 
     if (isNewHost) {
       // New host — no fetch needed
@@ -307,12 +315,9 @@ export function HostEditModal() {
       auth_type: form.authType,
       group_id: form.groupId === "" ? null : form.groupId,
       updated_at: new Date().toISOString(),
-      key_path: form.authType === "privateKey" && form.keyPath.trim()
-        ? form.keyPath.trim()
-        : null,
+      key_path: form.authType === "privateKey" && form.keyPath.trim() ? form.keyPath.trim() : null,
       proxy_jump: form.proxyJump.trim() || null,
-      proxy_jump_host_id:
-        tunnelEnabled && form.proxyJumpHostId ? form.proxyJumpHostId : null,
+      proxy_jump_host_id: tunnelEnabled && form.proxyJumpHostId ? form.proxyJumpHostId : null,
       keep_alive_interval: form.keepAliveInterval.trim()
         ? parseInt(form.keepAliveInterval, 10)
         : null,
@@ -337,7 +342,9 @@ export function HostEditModal() {
       // User explicitly cleared — remove from keychain (non-fatal if it didn't exist)
       try {
         await invoke("vault_delete_credential", { hostId });
-      } catch { /* non-fatal */ }
+      } catch {
+        /* non-fatal */
+      }
       return;
     }
 
@@ -354,7 +361,10 @@ export function HostEditModal() {
   // ── Save ────────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     const validationError = validate();
-    if (validationError) { setError(validationError); return; }
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -363,7 +373,10 @@ export function HostEditModal() {
       await saveHost(host);
 
       const { invoke } = await import("@tauri-apps/api/core");
-      await syncVaultCredential(host.id, invoke as (cmd: string, args?: Record<string, unknown>) => Promise<unknown>);
+      await syncVaultCredential(
+        host.id,
+        invoke as (cmd: string, args?: Record<string, unknown>) => Promise<unknown>,
+      );
 
       close();
     } catch (err) {
@@ -376,7 +389,10 @@ export function HostEditModal() {
   // ── Connect (save → vault → connect_saved_host) ─────────────────────────────
   const handleConnect = async () => {
     const validationError = validate();
-    if (validationError) { setError(validationError); return; }
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
 
     setConnecting(true);
     setError(null);
@@ -385,7 +401,10 @@ export function HostEditModal() {
       await saveHost(host);
 
       const { invoke } = await import("@tauri-apps/api/core");
-      const typedInvoke = invoke as (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+      const typedInvoke = invoke as (
+        cmd: string,
+        args?: Record<string, unknown>,
+      ) => Promise<unknown>;
 
       // Persist credential to keychain before connecting — the Rust backend
       // reads credentials exclusively from the keychain, never from the frontend.
@@ -443,10 +462,7 @@ export function HostEditModal() {
   const inputClass =
     "w-full rounded-lg bg-bg-base border border-border px-3 py-2 text-[length:var(--text-sm)] text-text-primary placeholder:text-text-muted outline-none focus:border-border-focus focus:ring-2 focus:ring-ring transition-[border-color,box-shadow] duration-[var(--duration-fast)]";
 
-  const labelClass =
-    "block text-[length:var(--text-xs)] font-medium text-text-secondary mb-1";
-
-
+  const labelClass = "block text-[length:var(--text-xs)] font-medium text-text-secondary mb-1";
 
   return (
     <ModalShell
@@ -483,13 +499,31 @@ export function HostEditModal() {
       footer={
         !deleteConfirm ? (
           <>
-            <button type="button" data-testid="host-modal-cancel" onClick={close} disabled={isBusy} className={BTN_GHOST}>
+            <button
+              type="button"
+              data-testid="host-modal-cancel"
+              onClick={close}
+              disabled={isBusy}
+              className={BTN_GHOST}
+            >
               Cancel
             </button>
-            <button type="button" data-testid="host-modal-save" onClick={handleSave} disabled={isBusy || loadingHost} className={BTN_SECONDARY}>
+            <button
+              type="button"
+              data-testid="host-modal-save"
+              onClick={handleSave}
+              disabled={isBusy || loadingHost}
+              className={BTN_SECONDARY}
+            >
               {saving ? "Saving…" : "Save"}
             </button>
-            <button type="button" data-testid="host-modal-connect" onClick={handleConnect} disabled={isBusy || loadingHost} className={BTN_PRIMARY}>
+            <button
+              type="button"
+              data-testid="host-modal-connect"
+              onClick={handleConnect}
+              disabled={isBusy || loadingHost}
+              className={BTN_PRIMARY}
+            >
               {connecting ? "Connecting…" : "Connect"}
             </button>
           </>
@@ -497,479 +531,487 @@ export function HostEditModal() {
       }
     >
       <div>
-          {loadingHost ? (
-            <LoadingSkeleton />
-          ) : (
-            <div className="flex flex-col gap-3.5">
+        {loadingHost ? (
+          <LoadingSkeleton />
+        ) : (
+          <div className="flex flex-col gap-3.5">
+            {/* ════════════════ CONNECTION ════════════════ */}
+            <SectionHeader>Connection</SectionHeader>
 
-              {/* ════════════════ CONNECTION ════════════════ */}
-              <SectionHeader>Connection</SectionHeader>
+            {/* Label */}
+            <div>
+              <label htmlFor="hem-label" className={labelClass}>
+                Label
+                <span className="ml-1 text-text-muted font-normal">(optional)</span>
+              </label>
+              <input
+                ref={firstInputRef}
+                id="hem-label"
+                data-testid="host-modal-label"
+                type="text"
+                value={form.label}
+                onChange={(e) => setField("label", e.target.value)}
+                placeholder="e.g., Production Server"
+                disabled={isBusy}
+                className={inputClass}
+              />
+            </div>
 
-              {/* Label */}
-              <div>
-                <label htmlFor="hem-label" className={labelClass}>
-                  Label
-                  <span className="ml-1 text-text-muted font-normal">(optional)</span>
+            {/* Host + Port row */}
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label htmlFor="hem-host" className={labelClass}>
+                  Host <RequiredMark />
                 </label>
                 <input
-                  ref={firstInputRef}
-                  id="hem-label"
-                  data-testid="host-modal-label"
+                  id="hem-host"
+                  data-testid="host-modal-host"
                   type="text"
-                  value={form.label}
-                  onChange={(e) => setField("label", e.target.value)}
-                  placeholder="e.g., Production Server"
-                  disabled={isBusy}
-                  className={inputClass}
-                />
-              </div>
-
-              {/* Host + Port row */}
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label htmlFor="hem-host" className={labelClass}>
-                    Host <RequiredMark />
-                  </label>
-                  <input
-                    id="hem-host"
-                    data-testid="host-modal-host"
-                    type="text"
-                    value={form.host}
-                    onChange={(e) => setField("host", e.target.value)}
-                    placeholder="192.168.1.1 or hostname"
-                    disabled={isBusy}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <div className="w-20">
-                  <label htmlFor="hem-port" className={labelClass}>
-                    Port <RequiredMark />
-                  </label>
-                  <input
-                    id="hem-port"
-                    data-testid="host-modal-port"
-                    type="number"
-                    min={1}
-                    max={65535}
-                    value={form.port}
-                    onChange={(e) => setField("port", e.target.value)}
-                    disabled={isBusy}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-              </div>
-
-              {/* Username */}
-              <div>
-                <label htmlFor="hem-username" className={labelClass}>
-                  Username <RequiredMark />
-                </label>
-                <input
-                  id="hem-username"
-                  data-testid="host-modal-username"
-                  type="text"
-                  value={form.username}
-                  onChange={(e) => setField("username", e.target.value)}
-                  placeholder="root"
+                  value={form.host}
+                  onChange={(e) => setField("host", e.target.value)}
+                  placeholder="192.168.1.1 or hostname"
                   disabled={isBusy}
                   className={`${inputClass} font-mono`}
                 />
               </div>
+              <div className="w-20">
+                <label htmlFor="hem-port" className={labelClass}>
+                  Port <RequiredMark />
+                </label>
+                <input
+                  id="hem-port"
+                  data-testid="host-modal-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={form.port}
+                  onChange={(e) => setField("port", e.target.value)}
+                  disabled={isBusy}
+                  className={`${inputClass} font-mono`}
+                />
+              </div>
+            </div>
 
-              {/* Auth Type + Group row */}
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label htmlFor="hem-auth" className={labelClass}>
-                    Auth Type
-                  </label>
-                  <CustomSelect
-                    id="hem-auth"
-                    data-testid="host-modal-auth"
-                    value={form.authType}
-                    onChange={(v) => setField("authType", v as AuthType)}
-                    disabled={isBusy}
-                    options={[
-                      { value: "password", label: "Password" },
-                      { value: "privateKey", label: "Private Key" },
-                    ]}
-                  />
-                </div>
+            {/* Username */}
+            <div>
+              <label htmlFor="hem-username" className={labelClass}>
+                Username <RequiredMark />
+              </label>
+              <input
+                id="hem-username"
+                data-testid="host-modal-username"
+                type="text"
+                value={form.username}
+                onChange={(e) => setField("username", e.target.value)}
+                placeholder="root"
+                disabled={isBusy}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
 
-                <div className="flex-1">
-                  <label htmlFor="hem-group" className={labelClass}>
-                    Group
-                  </label>
-                  <GroupSelect
-                    id="hem-group"
-                    value={form.groupId}
-                    onChange={(val) => setField("groupId", val)}
-                    groups={groups}
-                    disabled={isBusy}
-                    inputClass={inputClass}
-                  />
-                </div>
+            {/* Auth Type + Group row */}
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label htmlFor="hem-auth" className={labelClass}>
+                  Auth Type
+                </label>
+                <CustomSelect
+                  id="hem-auth"
+                  data-testid="host-modal-auth"
+                  value={form.authType}
+                  onChange={(v) => setField("authType", v as AuthType)}
+                  disabled={isBusy}
+                  options={[
+                    { value: "password", label: "Password" },
+                    { value: "privateKey", label: "Private Key" },
+                  ]}
+                />
               </div>
 
-              {/* Auth credentials — conditional on auth type */}
-              {form.authType === "password" ? (
+              <div className="flex-1">
+                <label htmlFor="hem-group" className={labelClass}>
+                  Group
+                </label>
+                <GroupSelect
+                  id="hem-group"
+                  value={form.groupId}
+                  onChange={(val) => setField("groupId", val)}
+                  groups={groups}
+                  disabled={isBusy}
+                  inputClass={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Auth credentials — conditional on auth type */}
+            {form.authType === "password" ? (
+              <div>
+                <label htmlFor="hem-password" className={labelClass}>
+                  Password
+                </label>
+                <input
+                  id="hem-password"
+                  data-testid="host-modal-password"
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setField("password", e.target.value)}
+                  placeholder={
+                    hasSavedCred && !credCleared && !form.password
+                      ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
+                      : "Enter password to connect"
+                  }
+                  disabled={isBusy}
+                  className={inputClass}
+                />
+                <CredentialStatus
+                  visible={hasSavedCred && !credCleared && !form.password}
+                  busy={isBusy}
+                  onClear={() => setCredCleared(true)}
+                />
+              </div>
+            ) : (
+              <>
                 <div>
-                  <label htmlFor="hem-password" className={labelClass}>
-                    Password
+                  <label htmlFor="hem-keypath" className={labelClass}>
+                    SSH Key
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="flex-1 min-w-0">
+                      {sshKeys.length > 0 ? (
+                        <CustomSelect
+                          id="hem-keypath"
+                          data-testid="host-modal-keypath-select"
+                          value={form.keyPath}
+                          onChange={(v) => setField("keyPath", v)}
+                          disabled={isBusy}
+                          placeholder="Select a key..."
+                          options={sshKeys.map((key) => ({
+                            value: key.path,
+                            label: `${key.name} (${key.algorithm})`,
+                          }))}
+                        />
+                      ) : (
+                        <input
+                          id="hem-keypath"
+                          data-testid="host-modal-keypath"
+                          type="text"
+                          value={form.keyPath}
+                          onChange={(e) => setField("keyPath", e.target.value)}
+                          placeholder="~/.ssh/id_ed25519"
+                          disabled={isBusy}
+                          className={`${inputClass} font-mono`}
+                        />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            const { open } = await import("@tauri-apps/plugin-dialog");
+                            const { invoke } = await import("@tauri-apps/api/core");
+                            const path = await open({
+                              title: "Select SSH Private Key (Cmd+Shift+. to show hidden files)",
+                              multiple: false,
+                            });
+                            if (path && typeof path === "string") {
+                              // Validate and inspect the key
+                              try {
+                                const keyInfo = await invoke<import("../../types").SshKeyInfo>(
+                                  "inspect_ssh_key",
+                                  { path },
+                                );
+                                setField("keyPath", keyInfo.path);
+                                if (!sshKeys.some((k) => k.path === keyInfo.path)) {
+                                  setSshKeys((prev) => [...prev, keyInfo]);
+                                }
+                              } catch (err) {
+                                const msg =
+                                  err && typeof err === "object" && "message" in err
+                                    ? String((err as { message: string }).message)
+                                    : "Invalid key file";
+                                setError(msg);
+                              }
+                            }
+                          } catch {
+                            // Dialog cancelled or unavailable
+                          }
+                        })();
+                      }}
+                      className={[
+                        "px-3 py-2 rounded-lg text-[length:var(--text-sm)] font-medium shrink-0",
+                        "bg-bg-base border border-border text-text-secondary",
+                        "hover:border-border-focus hover:text-text-primary hover:bg-bg-overlay",
+                        "transition-all duration-[var(--duration-fast)]",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "disabled:opacity-50",
+                      ].join(" ")}
+                    >
+                      Browse
+                    </button>
+                  </div>
+                  {form.keyPath && !sshKeys.some((k) => k.path === form.keyPath) && (
+                    <p
+                      className="text-[length:var(--text-2xs)] font-mono text-text-muted mt-1 truncate"
+                      title={form.keyPath}
+                    >
+                      {form.keyPath}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="hem-passphrase" className={labelClass}>
+                    Passphrase
+                    <span className="ml-1 text-text-muted font-normal">(optional)</span>
                   </label>
                   <input
-                    id="hem-password"
-                    data-testid="host-modal-password"
+                    id="hem-passphrase"
                     type="password"
-                    value={form.password}
-                    onChange={(e) => setField("password", e.target.value)}
+                    value={form.passphrase}
+                    onChange={(e) => setField("passphrase", e.target.value)}
                     placeholder={
-                      hasSavedCred && !credCleared && !form.password
+                      hasSavedCred && !credCleared && !form.passphrase
                         ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
-                        : "Enter password to connect"
+                        : "Leave empty if none"
                     }
                     disabled={isBusy}
                     className={inputClass}
                   />
                   <CredentialStatus
-                    visible={hasSavedCred && !credCleared && !form.password}
+                    visible={hasSavedCred && !credCleared && !form.passphrase}
                     busy={isBusy}
                     onClear={() => setCredCleared(true)}
                   />
                 </div>
-              ) : (
-                <>
-                  <div>
-                    <label htmlFor="hem-keypath" className={labelClass}>
-                      SSH Key
-                    </label>
-                    <div className="flex gap-2">
-                      <div className="flex-1 min-w-0">
-                        {sshKeys.length > 0 ? (
-                          <CustomSelect
-                            id="hem-keypath"
-                            data-testid="host-modal-keypath-select"
-                            value={form.keyPath}
-                            onChange={(v) => setField("keyPath", v)}
-                            disabled={isBusy}
-                            placeholder="Select a key..."
-                            options={sshKeys.map((key) => ({
-                              value: key.path,
-                              label: `${key.name} (${key.algorithm})`,
-                            }))}
-                          />
-                        ) : (
-                          <input
-                            id="hem-keypath"
-                            data-testid="host-modal-keypath"
-                            type="text"
-                            value={form.keyPath}
-                            onChange={(e) => setField("keyPath", e.target.value)}
-                            placeholder="~/.ssh/id_ed25519"
-                            disabled={isBusy}
-                            className={`${inputClass} font-mono`}
-                          />
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => {
-                          void (async () => {
-                            try {
-                              const { open } = await import("@tauri-apps/plugin-dialog");
-                              const { invoke } = await import("@tauri-apps/api/core");
-                              const path = await open({
-                                title: "Select SSH Private Key (Cmd+Shift+. to show hidden files)",
-                                multiple: false,
-                              });
-                              if (path && typeof path === "string") {
-                                // Validate and inspect the key
-                                try {
-                                  const keyInfo = await invoke<import("../../types").SshKeyInfo>("inspect_ssh_key", { path });
-                                  setField("keyPath", keyInfo.path);
-                                  if (!sshKeys.some((k) => k.path === keyInfo.path)) {
-                                    setSshKeys((prev) => [...prev, keyInfo]);
-                                  }
-                                } catch (err) {
-                                  const msg = err && typeof err === "object" && "message" in err
-                                    ? String((err as { message: string }).message)
-                                    : "Invalid key file";
-                                  setError(msg);
-                                }
-                              }
-                            } catch {
-                              // Dialog cancelled or unavailable
-                            }
-                          })();
-                        }}
-                        className={[
-                          "px-3 py-2 rounded-lg text-[length:var(--text-sm)] font-medium shrink-0",
-                          "bg-bg-base border border-border text-text-secondary",
-                          "hover:border-border-focus hover:text-text-primary hover:bg-bg-overlay",
-                          "transition-all duration-[var(--duration-fast)]",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          "disabled:opacity-50",
-                        ].join(" ")}
-                      >
-                        Browse
-                      </button>
-                    </div>
-                    {form.keyPath && !sshKeys.some((k) => k.path === form.keyPath) && (
-                      <p className="text-[length:var(--text-2xs)] font-mono text-text-muted mt-1 truncate" title={form.keyPath}>
-                        {form.keyPath}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label htmlFor="hem-passphrase" className={labelClass}>
-                      Passphrase
-                      <span className="ml-1 text-text-muted font-normal">(optional)</span>
-                    </label>
-                    <input
-                      id="hem-passphrase"
-                      type="password"
-                      value={form.passphrase}
-                      onChange={(e) => setField("passphrase", e.target.value)}
-                      placeholder={
-                        hasSavedCred && !credCleared && !form.passphrase
-                          ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
-                          : "Leave empty if none"
-                      }
-                      disabled={isBusy}
-                      className={inputClass}
-                    />
-                    <CredentialStatus
-                      visible={hasSavedCred && !credCleared && !form.passphrase}
-                      busy={isBusy}
-                      onClear={() => setCredCleared(true)}
-                    />
-                  </div>
-                </>
-              )}
+              </>
+            )}
 
-              {/* ════════════════ TUNNEL ════════════════ */}
-              <SectionHeader>Tunnel</SectionHeader>
+            {/* ════════════════ TUNNEL ════════════════ */}
+            <SectionHeader>Tunnel</SectionHeader>
 
-              <TunnelSection
-                enabled={tunnelEnabled}
-                onToggle={(on) => {
-                  setError(null);
-                  setTunnelEnabled(on);
-                  if (!on) setField("proxyJumpHostId", "");
-                }}
-                value={form.proxyJumpHostId}
-                onChange={(v) => setField("proxyJumpHostId", v)}
-                hosts={hosts}
-                currentHostId={originalHost?.id ?? null}
-                disabled={isBusy}
-                labelClass={labelClass}
-              />
+            <TunnelSection
+              enabled={tunnelEnabled}
+              onToggle={(on) => {
+                setError(null);
+                setTunnelEnabled(on);
+                if (!on) setField("proxyJumpHostId", "");
+              }}
+              value={form.proxyJumpHostId}
+              onChange={(v) => setField("proxyJumpHostId", v)}
+              hosts={hosts}
+              currentHostId={originalHost?.id ?? null}
+              disabled={isBusy}
+              labelClass={labelClass}
+            />
 
-              {/* Keep Alive + Default Shell row */}
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label htmlFor="hem-keepalive" className={labelClass}>
-                    Keep Alive
-                    <span className="ml-1 text-text-muted font-normal">(seconds)</span>
-                  </label>
-                  <input
-                    id="hem-keepalive"
-                    type="number"
-                    min={0}
-                    value={form.keepAliveInterval}
-                    onChange={(e) => setField("keepAliveInterval", e.target.value)}
-                    placeholder="60"
-                    disabled={isBusy}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <div className="flex-1">
-                  <label htmlFor="hem-shell" className={labelClass}>
-                    Default Shell
-                  </label>
-                  <input
-                    id="hem-shell"
-                    type="text"
-                    value={form.defaultShell}
-                    onChange={(e) => setField("defaultShell", e.target.value)}
-                    placeholder="/bin/zsh"
-                    disabled={isBusy}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-              </div>
-
-              {/* Startup Command */}
-              <div>
-                <label htmlFor="hem-startup" className={labelClass}>
-                  Startup Command
-                  <span className="ml-1 text-text-muted font-normal">(optional)</span>
+            {/* Keep Alive + Default Shell row */}
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label htmlFor="hem-keepalive" className={labelClass}>
+                  Keep Alive
+                  <span className="ml-1 text-text-muted font-normal">(seconds)</span>
                 </label>
                 <input
-                  id="hem-startup"
-                  data-testid="host-modal-startup-command"
-                  type="text"
-                  value={form.startupCommand}
-                  onChange={(e) => setField("startupCommand", e.target.value)}
-                  placeholder="cd /app && tail -f logs"
+                  id="hem-keepalive"
+                  type="number"
+                  min={0}
+                  value={form.keepAliveInterval}
+                  onChange={(e) => setField("keepAliveInterval", e.target.value)}
+                  placeholder="60"
                   disabled={isBusy}
                   className={`${inputClass} font-mono`}
                 />
-                {/* TODO: startup_command execution should be handled in the Rust backend
-                    after the shell prompt is detected — not sent as raw input from the frontend. */}
               </div>
-
-              {/* Start Directory */}
-              <div>
-                <label htmlFor="hem-start-dir" className={labelClass}>
-                  Start Directory
-                  <span className="ml-1 text-text-muted font-normal">(optional)</span>
+              <div className="flex-1">
+                <label htmlFor="hem-shell" className={labelClass}>
+                  Default Shell
                 </label>
                 <input
-                  id="hem-start-dir"
-                  data-testid="host-modal-start-directory"
+                  id="hem-shell"
                   type="text"
-                  value={form.startDirectory}
-                  onChange={(e) => setField("startDirectory", e.target.value)}
-                  placeholder="~/projects or /var/www"
+                  value={form.defaultShell}
+                  onChange={(e) => setField("defaultShell", e.target.value)}
+                  placeholder="/bin/zsh"
                   disabled={isBusy}
                   className={`${inputClass} font-mono`}
                 />
-                <p className="mt-1 text-[length:var(--text-xs)] text-text-muted">
-                  Directory the file browser opens in. Defaults to the home folder.
-                </p>
               </div>
-
-              {/* ════════════════ APPEARANCE ════════════════ */}
-              <SectionHeader>Appearance</SectionHeader>
-
-              {/* Color swatches */}
-              <div>
-                <span className={labelClass}>Color</span>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Auto option — clears custom color */}
-                  <button
-                    type="button"
-                    onClick={() => setField("color", "")}
-                    disabled={isBusy}
-                    title="Auto (hash-based)"
-                    aria-label="Auto color"
-                    className={[
-                      "w-6 h-6 rounded-full border-2 text-[11px] font-bold",
-                      "flex items-center justify-center",
-                      "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      form.color === ""
-                        ? "border-border-focus ring-2 ring-ring"
-                        : "border-border hover:border-border-focus",
-                    ].join(" ")}
-                    style={{ background: "conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #8b5cf6, #ef4444)" }}
-                  >
-                    <span className="sr-only">Auto</span>
-                  </button>
-
-                  {HOST_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setField("color", c)}
-                      disabled={isBusy}
-                      title={c}
-                      aria-label={`Color ${c}`}
-                      aria-pressed={form.color === c}
-                      className={[
-                        "w-6 h-6 rounded-full border-2",
-                        "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-bg-overlay",
-                        form.color === c
-                          ? "border-white ring-2 ring-ring scale-110"
-                          : "border-transparent hover:border-white/60 hover:scale-105",
-                      ].join(" ")}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Environment + OS Type row */}
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label htmlFor="hem-env" className={labelClass}>
-                    Environment
-                  </label>
-                  <CustomSelect
-                    id="hem-env"
-                    value={form.environment}
-                    onChange={(v) => setField("environment", v)}
-                    disabled={isBusy}
-                    placeholder="None"
-                    options={[
-                      { value: "", label: "None" },
-                      { value: "production", label: "Production" },
-                      { value: "staging", label: "Staging" },
-                      { value: "dev", label: "Dev" },
-                      { value: "testing", label: "Testing" },
-                    ]}
-                  />
-                </div>
-
-                <div className="flex-1">
-                  <label htmlFor="hem-os" className={labelClass}>
-                    OS Type
-                  </label>
-                  <CustomSelect
-                    id="hem-os"
-                    value={form.osType}
-                    onChange={(v) => setField("osType", v)}
-                    disabled={isBusy}
-                    placeholder="Auto"
-                    options={[
-                      { value: "", label: "Auto" },
-                      { value: "linux", label: "Linux" },
-                      { value: "macos", label: "macOS" },
-                      { value: "windows", label: "Windows" },
-                      { value: "freebsd", label: "FreeBSD" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* ════════════════ NOTES ════════════════ */}
-              <SectionHeader>Notes</SectionHeader>
-
-              <div>
-                <label htmlFor="hem-notes" className={labelClass}>
-                  Notes
-                  <span className="ml-1 text-text-muted font-normal">(optional)</span>
-                </label>
-                <textarea
-                  id="hem-notes"
-                  rows={3}
-                  value={form.notes}
-                  onChange={(e) => setField("notes", e.target.value)}
-                  placeholder="Notes about this server..."
-                  disabled={isBusy}
-                  className={`${inputClass} resize-none`}
-                />
-              </div>
-
-              {/* Error banner */}
-              {error && (
-                <p
-                  role="alert"
-                  data-testid="host-modal-error"
-                  className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2"
-                >
-                  {error}
-                </p>
-              )}
             </div>
-          )}
-        </div>
+
+            {/* Startup Command */}
+            <div>
+              <label htmlFor="hem-startup" className={labelClass}>
+                Startup Command
+                <span className="ml-1 text-text-muted font-normal">(optional)</span>
+              </label>
+              <input
+                id="hem-startup"
+                data-testid="host-modal-startup-command"
+                type="text"
+                value={form.startupCommand}
+                onChange={(e) => setField("startupCommand", e.target.value)}
+                placeholder="cd /app && tail -f logs"
+                disabled={isBusy}
+                className={`${inputClass} font-mono`}
+              />
+              {/* TODO: startup_command execution should be handled in the Rust backend
+                    after the shell prompt is detected — not sent as raw input from the frontend. */}
+            </div>
+
+            {/* Start Directory */}
+            <div>
+              <label htmlFor="hem-start-dir" className={labelClass}>
+                Start Directory
+                <span className="ml-1 text-text-muted font-normal">(optional)</span>
+              </label>
+              <input
+                id="hem-start-dir"
+                data-testid="host-modal-start-directory"
+                type="text"
+                value={form.startDirectory}
+                onChange={(e) => setField("startDirectory", e.target.value)}
+                placeholder="~/projects or /var/www"
+                disabled={isBusy}
+                className={`${inputClass} font-mono`}
+              />
+              <p className="mt-1 text-[length:var(--text-xs)] text-text-muted">
+                Directory the file browser opens in. Defaults to the home folder.
+              </p>
+            </div>
+
+            {/* ════════════════ APPEARANCE ════════════════ */}
+            <SectionHeader>Appearance</SectionHeader>
+
+            {/* Color swatches */}
+            <div>
+              <span className={labelClass}>Color</span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Auto option — clears custom color */}
+                <button
+                  type="button"
+                  onClick={() => setField("color", "")}
+                  disabled={isBusy}
+                  title="Auto (hash-based)"
+                  aria-label="Auto color"
+                  className={[
+                    "w-6 h-6 rounded-full border-2 text-[11px] font-bold",
+                    "flex items-center justify-center",
+                    "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    form.color === ""
+                      ? "border-border-focus ring-2 ring-ring"
+                      : "border-border hover:border-border-focus",
+                  ].join(" ")}
+                  style={{
+                    background:
+                      "conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #8b5cf6, #ef4444)",
+                  }}
+                >
+                  <span className="sr-only">Auto</span>
+                </button>
+
+                {HOST_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setField("color", c)}
+                    disabled={isBusy}
+                    title={c}
+                    aria-label={`Color ${c}`}
+                    aria-pressed={form.color === c}
+                    className={[
+                      "w-6 h-6 rounded-full border-2",
+                      "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-bg-overlay",
+                      form.color === c
+                        ? "border-white ring-2 ring-ring scale-110"
+                        : "border-transparent hover:border-white/60 hover:scale-105",
+                    ].join(" ")}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Environment + OS Type row */}
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label htmlFor="hem-env" className={labelClass}>
+                  Environment
+                </label>
+                <CustomSelect
+                  id="hem-env"
+                  value={form.environment}
+                  onChange={(v) => setField("environment", v)}
+                  disabled={isBusy}
+                  placeholder="None"
+                  options={[
+                    { value: "", label: "None" },
+                    { value: "production", label: "Production" },
+                    { value: "staging", label: "Staging" },
+                    { value: "dev", label: "Dev" },
+                    { value: "testing", label: "Testing" },
+                  ]}
+                />
+              </div>
+
+              <div className="flex-1">
+                <label htmlFor="hem-os" className={labelClass}>
+                  OS Type
+                </label>
+                <CustomSelect
+                  id="hem-os"
+                  value={form.osType}
+                  onChange={(v) => setField("osType", v)}
+                  disabled={isBusy}
+                  placeholder="Auto"
+                  options={[
+                    { value: "", label: "Auto" },
+                    { value: "linux", label: "Linux" },
+                    { value: "macos", label: "macOS" },
+                    { value: "windows", label: "Windows" },
+                    { value: "freebsd", label: "FreeBSD" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {/* ════════════════ NOTES ════════════════ */}
+            <SectionHeader>Notes</SectionHeader>
+
+            <div>
+              <label htmlFor="hem-notes" className={labelClass}>
+                Notes
+                <span className="ml-1 text-text-muted font-normal">(optional)</span>
+              </label>
+              <textarea
+                id="hem-notes"
+                rows={3}
+                value={form.notes}
+                onChange={(e) => setField("notes", e.target.value)}
+                placeholder="Notes about this server..."
+                disabled={isBusy}
+                className={`${inputClass} resize-none`}
+              />
+            </div>
+
+            {/* Error banner */}
+            {error && (
+              <p
+                role="alert"
+                data-testid="host-modal-error"
+                className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2"
+              >
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </ModalShell>
   );
 }
-
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -1047,9 +1089,7 @@ function TunnelSection({
 
   const options = candidates.map((h) => ({
     value: h.id,
-    label: h.label
-      ? `${h.label} (${h.host}:${h.port})`
-      : `${h.host}:${h.port}`,
+    label: h.label ? `${h.label} (${h.host}:${h.port})` : `${h.host}:${h.port}`,
   }));
 
   return (
@@ -1085,7 +1125,10 @@ function TunnelSection({
       {enabled && (
         <div>
           <label htmlFor="hem-tunnel-host" className={labelClass}>
-            Tunnel Host <span className="ml-0.5 text-status-error" aria-hidden="true">*</span>
+            Tunnel Host{" "}
+            <span className="ml-0.5 text-status-error" aria-hidden="true">
+              *
+            </span>
           </label>
           {hasCandidates ? (
             <>
@@ -1100,15 +1143,14 @@ function TunnelSection({
               />
               {selectedIsStale && (
                 <p className="mt-1 text-[length:var(--text-xs)] text-status-error">
-                  The previously selected tunnel host is no longer available.
-                  Pick another or disable the tunnel.
+                  The previously selected tunnel host is no longer available. Pick another or
+                  disable the tunnel.
                 </p>
               )}
             </>
           ) : (
             <p className="text-[length:var(--text-xs)] text-text-muted px-3 py-2 rounded-lg bg-bg-base border border-border">
-              No other saved hosts available to tunnel through. Create another
-              host first.
+              No other saved hosts available to tunnel through. Create another host first.
             </p>
           )}
         </div>

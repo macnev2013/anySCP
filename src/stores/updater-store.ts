@@ -28,8 +28,7 @@ interface UpdaterState {
   skipUpdate: () => void;
 }
 
-const message = (err: unknown, fallback: string) =>
-  err instanceof Error ? err.message : fallback;
+const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 // A debug/dev binary (`tauri dev` or `tauri build --debug`, e.g. the E2E build)
 // must NEVER download + install a release over itself — that overwrites the
@@ -121,10 +120,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
           } catch (relaunchErr) {
             set({
               status: "error",
-              error: message(
-                relaunchErr,
-                "Couldn't restart automatically — please reopen the app",
-              ),
+              error: message(relaunchErr, "Couldn't restart automatically — please reopen the app"),
             });
           }
         }
@@ -196,10 +192,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
     } catch (err) {
       set({
         status: "error",
-        error: message(
-          err,
-          "Couldn't restart automatically — please reopen the app",
-        ),
+        error: message(err, "Couldn't restart automatically — please reopen the app"),
       });
     }
   },

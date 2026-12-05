@@ -64,9 +64,7 @@ describe("groups-store reorderGroups", () => {
   it("reverts to the previous order and rethrows when persistence fails", async () => {
     invoke.mockRejectedValue(new Error("db locked"));
 
-    await expect(
-      useGroupsStore.getState().reorderGroups([c, b, a]),
-    ).rejects.toThrow("db locked");
+    await expect(useGroupsStore.getState().reorderGroups([c, b, a])).rejects.toThrow("db locked");
 
     // Order rolled back to the pre-drag state.
     expect(useGroupsStore.getState().groups).toEqual([a, b, c]);

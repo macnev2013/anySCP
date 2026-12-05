@@ -19,19 +19,9 @@ export type {
   DuplicateOutcome,
 } from "./ssh";
 
-export type {
-  SplitDirection,
-  SplitNode,
-  PaneNode,
-  LayoutNode,
-} from "./layout";
+export type { SplitDirection, SplitNode, PaneNode, LayoutNode } from "./layout";
 
-export type {
-  SnippetVariable,
-  Snippet,
-  SnippetFolder,
-  SnippetSearchResult,
-} from "./snippets";
+export type { SnippetVariable, Snippet, SnippetFolder, SnippetSearchResult } from "./snippets";
 
 export type {
   S3Entry,
@@ -44,10 +34,7 @@ export type {
 
 export { S3_PROVIDERS } from "./s3";
 
-export type {
-  PortForwardRule,
-  TunnelStatus,
-} from "./port-forwarding";
+export type { PortForwardRule, TunnelStatus } from "./port-forwarding";
 
 export type {
   SftpEntry,

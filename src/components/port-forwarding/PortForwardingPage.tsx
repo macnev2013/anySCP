@@ -28,7 +28,11 @@ export function PortForwardingPage() {
   const [editingRule, setEditingRule] = useState<PortForwardRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<PortForwardRule | null>(null);
   const [query, setQuery] = useState("");
-  const [contextMenu, setContextMenu] = useState<{ rule: PortForwardRule; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    rule: PortForwardRule;
+    x: number;
+    y: number;
+  } | null>(null);
 
   useEffect(() => {
     void loadRules();
@@ -36,10 +40,13 @@ export function PortForwardingPage() {
     void loadHosts();
   }, [loadRules, loadActiveTunnels, loadHosts]);
 
-  const handleCreate = useCallback(async (rule: Omit<PortForwardRule, "id" | "enabled" | "created_at">) => {
-    await createRule(rule);
-    setShowForm(false);
-  }, [createRule]);
+  const handleCreate = useCallback(
+    async (rule: Omit<PortForwardRule, "id" | "enabled" | "created_at">) => {
+      await createRule(rule);
+      setShowForm(false);
+    },
+    [createRule],
+  );
 
   const handleContextMenu = (e: React.MouseEvent, rule: PortForwardRule) => {
     e.preventDefault();
@@ -52,11 +59,13 @@ export function PortForwardingPage() {
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = q
-      ? rules.filter((r) =>
-          (r.label?.toLowerCase().includes(q)) ||
-          String(r.local_port).includes(q) ||
-          String(r.remote_port).includes(q) ||
-          r.remote_host.toLowerCase().includes(q))
+      ? rules.filter(
+          (r) =>
+            r.label?.toLowerCase().includes(q) ||
+            String(r.local_port).includes(q) ||
+            String(r.remote_port).includes(q) ||
+            r.remote_host.toLowerCase().includes(q),
+        )
       : rules;
 
     const groups = new Map<string, { host: SavedHost | null; rules: PortForwardRule[] }>();
@@ -64,14 +73,14 @@ export function PortForwardingPage() {
       const key = rule.host_id ?? "__standalone__";
       if (!groups.has(key)) {
         groups.set(key, {
-          host: rule.host_id ? hostMap.get(rule.host_id) ?? null : null,
+          host: rule.host_id ? (hostMap.get(rule.host_id) ?? null) : null,
           rules: [],
         });
       }
       groups.get(key)!.rules.push(rule);
     }
     return Array.from(groups.values());
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rules, hosts, query]);
 
   // Context menu items
@@ -90,7 +99,9 @@ export function PortForwardingPage() {
       items.push({
         label: "Start Tunnel",
         disabled: !rule.host_id,
-        onClick: () => { if (rule.host_id) void startTunnel(rule.id, rule.host_id, rule); },
+        onClick: () => {
+          if (rule.host_id) void startTunnel(rule.id, rule.host_id, rule);
+        },
       });
     }
 
@@ -115,11 +126,15 @@ export function PortForwardingPage() {
     <>
       <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
         <div className="max-w-4xl w-full mx-auto px-8 py-8 flex flex-col gap-8">
-
           {/* ── Page title ── */}
           <div>
-            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">Tunnels</h1>
-            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">Forward local ports to remote services through SSH tunnels for secure database, API, and service access</p>
+            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">
+              Tunnels
+            </h1>
+            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
+              Forward local ports to remote services through SSH tunnels for secure database, API,
+              and service access
+            </p>
           </div>
 
           {/* ── Search bar ── */}
@@ -134,7 +149,9 @@ export function PortForwardingPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setQuery("");
+              }}
               placeholder="Search rules..."
               aria-label="Search forwarding rules"
               className={[
@@ -169,11 +186,14 @@ export function PortForwardingPage() {
           {grouped.length > 0 ? (
             grouped.map((group) => {
               const hostLabel = group.host
-                ? (group.host.label || `${group.host.username}@${group.host.host}`)
+                ? group.host.label || `${group.host.username}@${group.host.host}`
                 : "Standalone";
 
               return (
-                <section key={group.host?.id ?? "__standalone__"} aria-labelledby={`pf-group-${group.host?.id ?? "standalone"}`}>
+                <section
+                  key={group.host?.id ?? "__standalone__"}
+                  aria-labelledby={`pf-group-${group.host?.id ?? "standalone"}`}
+                >
                   <div className="flex items-center gap-2 mb-3">
                     <Wifi size={13} strokeWidth={2} className="text-text-muted shrink-0" />
                     <h2
@@ -203,19 +223,25 @@ export function PortForwardingPage() {
                             "group flex flex-col gap-2 px-4 py-3 rounded-lg",
                             "bg-bg-surface border cursor-default",
                             "hover:bg-bg-overlay/50 transition-colors duration-[var(--duration-fast)]",
-                            isActive ? "border-status-connected/30" :
-                            isError ? "border-status-error/30" :
-                            "border-border",
+                            isActive
+                              ? "border-status-connected/30"
+                              : isError
+                                ? "border-status-error/30"
+                                : "border-border",
                           ].join(" ")}
                         >
                           {/* Top: label + toggle */}
                           <div className="flex items-center gap-2">
-                            <span className={[
-                              "w-1.5 h-1.5 rounded-full shrink-0",
-                              isActive ? "bg-status-connected" :
-                              isError ? "bg-status-error" :
-                              "bg-bg-muted",
-                            ].join(" ")} />
+                            <span
+                              className={[
+                                "w-1.5 h-1.5 rounded-full shrink-0",
+                                isActive
+                                  ? "bg-status-connected"
+                                  : isError
+                                    ? "bg-status-error"
+                                    : "bg-bg-muted",
+                              ].join(" ")}
+                            />
                             <span className="text-[length:var(--text-sm)] font-medium text-text-primary truncate flex-1">
                               {rule.label || `Port ${rule.local_port}`}
                             </span>
@@ -240,11 +266,15 @@ export function PortForwardingPage() {
                                 isActive ? "bg-status-connected" : "bg-bg-muted",
                               ].join(" ")}
                             >
-                              <span className={[
-                                "absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full",
-                                "transition-transform duration-[var(--duration-fast)]",
-                                isActive ? "translate-x-[14px] bg-text-primary" : "translate-x-0 bg-text-secondary",
-                              ].join(" ")} />
+                              <span
+                                className={[
+                                  "absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full",
+                                  "transition-transform duration-[var(--duration-fast)]",
+                                  isActive
+                                    ? "translate-x-[14px] bg-text-primary"
+                                    : "translate-x-0 bg-text-secondary",
+                                ].join(" ")}
+                              />
                             </button>
                           </div>
 
@@ -252,13 +282,22 @@ export function PortForwardingPage() {
                           <div className="flex items-center gap-1.5">
                             <span className="flex items-center gap-1.5 text-[length:var(--text-2xs)] font-mono text-text-muted">
                               <span>:{tunnel?.local_port ?? rule.local_port}</span>
-                              <ArrowRight size={10} strokeWidth={2} className="text-text-muted/40" />
-                              <span>{isDefaultRemoteHost(rule.remote_host) ? "" : rule.remote_host}:{rule.remote_port}</span>
+                              <ArrowRight
+                                size={10}
+                                strokeWidth={2}
+                                className="text-text-muted/40"
+                              />
+                              <span>
+                                {isDefaultRemoteHost(rule.remote_host) ? "" : rule.remote_host}:
+                                {rule.remote_port}
+                              </span>
                             </span>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                void navigator.clipboard.writeText(`localhost:${tunnel?.local_port ?? rule.local_port}`);
+                                void navigator.clipboard.writeText(
+                                  `localhost:${tunnel?.local_port ?? rule.local_port}`,
+                                );
                               }}
                               title="Copy localhost address"
                               aria-label="Copy localhost address"
@@ -288,7 +327,10 @@ export function PortForwardingPage() {
 
                           {/* Error */}
                           {isError && tunnel?.error && (
-                            <p className="text-[length:var(--text-2xs)] text-status-error truncate" title={tunnel.error}>
+                            <p
+                              className="text-[length:var(--text-2xs)] text-status-error truncate"
+                              title={tunnel.error}
+                            >
                               {tunnel.error}
                             </p>
                           )}
@@ -328,11 +370,7 @@ export function PortForwardingPage() {
 
       {/* New rule dialog */}
       {showForm && (
-        <RuleDialog
-          hosts={hosts}
-          onSubmit={handleCreate}
-          onCancel={() => setShowForm(false)}
-        />
+        <RuleDialog hosts={hosts} onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
       )}
 
       {/* Edit rule dialog */}
@@ -429,8 +467,13 @@ export function RuleDialog({
 
   const trimmedRemoteHost = remoteHost.trim();
   const canSubmit =
-    hostId && localPort && remotePort && Number(localPort) > 0 && Number(remotePort) > 0 &&
-    trimmedRemoteHost !== "" && !/\s/.test(trimmedRemoteHost);
+    hostId &&
+    localPort &&
+    remotePort &&
+    Number(localPort) > 0 &&
+    Number(remotePort) > 0 &&
+    trimmedRemoteHost !== "" &&
+    !/\s/.test(trimmedRemoteHost);
 
   const applyPreset = (port: number, presetLabel: string) => {
     setLocalPort(String(port));
@@ -456,12 +499,10 @@ export function RuleDialog({
     });
   };
 
-
   const inputClass =
     "w-full rounded-lg bg-bg-base border border-border px-3 py-2 text-[length:var(--text-sm)] text-text-primary placeholder:text-text-muted outline-none focus:border-border-focus focus:ring-2 focus:ring-ring transition-[border-color,box-shadow] duration-[var(--duration-fast)]";
 
-  const labelClass =
-    "block text-[length:var(--text-xs)] font-medium text-text-secondary mb-1";
+  const labelClass = "block text-[length:var(--text-xs)] font-medium text-text-secondary mb-1";
 
   return (
     <ModalShell
@@ -474,193 +515,216 @@ export function RuleDialog({
       testId="rule-dialog"
       footer={
         <>
-          <button type="button" onClick={onCancel} className={BTN_GHOST}>Cancel</button>
-          <button form="rule-dialog-form" type="submit" data-testid="rule-dialog-save" disabled={!canSubmit} className={BTN_PRIMARY}>
+          <button type="button" onClick={onCancel} className={BTN_GHOST}>
+            Cancel
+          </button>
+          <button
+            form="rule-dialog-form"
+            type="submit"
+            data-testid="rule-dialog-save"
+            disabled={!canSubmit}
+            className={BTN_PRIMARY}
+          >
             {isEdit ? "Save" : "Create"}
           </button>
         </>
       }
     >
-        <form id="rule-dialog-form" onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-          <SectionHeader>Connection</SectionHeader>
+      <form id="rule-dialog-form" onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+        <SectionHeader>Connection</SectionHeader>
 
-          {/* Host */}
-          <div>
-            <label htmlFor="pf-host" className={labelClass}>Host</label>
-            {hosts.length > 0 ? (
-              <CustomSelect
-                id="pf-host"
-                data-testid="rule-host-select"
-                value={hostId}
-                onChange={setHostId}
-                options={hosts.map((h) => ({
-                  value: h.id,
-                  label: h.label || `${h.username}@${h.host}`,
-                }))}
-              />
-            ) : (
-              <p className="text-[length:var(--text-xs)] text-text-muted py-1.5">
-                No saved hosts. Add a host first.
-              </p>
-            )}
-          </div>
-
-          {/* Label */}
-          <div>
-            <label htmlFor="pf-label" className={labelClass}>
-              Label
-              <span className="ml-1 text-text-muted font-normal">(optional)</span>
-            </label>
-            <input
-              id="pf-label"
-              data-testid="rule-label-input"
-              type="text"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="My Database"
-              className={inputClass}
+        {/* Host */}
+        <div>
+          <label htmlFor="pf-host" className={labelClass}>
+            Host
+          </label>
+          {hosts.length > 0 ? (
+            <CustomSelect
+              id="pf-host"
+              data-testid="rule-host-select"
+              value={hostId}
+              onChange={setHostId}
+              options={hosts.map((h) => ({
+                value: h.id,
+                label: h.label || `${h.username}@${h.host}`,
+              }))}
             />
-          </div>
-
-          {/* Description */}
-          <div>
-            <label htmlFor="pf-desc" className={labelClass}>
-              Description
-              <span className="ml-1 text-text-muted font-normal">(optional)</span>
-            </label>
-            <textarea
-              id="pf-desc"
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Production read replica for analytics..."
-              className={`${inputClass} resize-none`}
-            />
-          </div>
-
-          <SectionHeader>Ports</SectionHeader>
-
-          {/* Preset buttons */}
-          {!isEdit && (
-            <div className="flex flex-wrap gap-1.5">
-              {PORT_PRESETS.map((preset) => (
-                <button
-                  key={preset.port}
-                  type="button"
-                  onClick={() => applyPreset(preset.port, preset.label)}
-                  className={[
-                    "px-2 py-1 rounded-md text-[length:var(--text-2xs)] font-medium",
-                    "bg-bg-base border border-border text-text-muted",
-                    "hover:border-border-focus hover:text-text-secondary hover:bg-bg-subtle",
-                    "transition-all duration-[var(--duration-fast)]",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  ].join(" ")}
-                >
-                  {preset.label} ({preset.port})
-                </button>
-              ))}
-            </div>
+          ) : (
+            <p className="text-[length:var(--text-xs)] text-text-muted py-1.5">
+              No saved hosts. Add a host first.
+            </p>
           )}
+        </div>
 
-          {/* Port inputs */}
-          <div className="flex gap-3 items-end">
-            <div className="flex-1">
-              <label htmlFor="pf-local-port" className={labelClass}>Local Port</label>
-              <input
-                id="pf-local-port"
-                data-testid="rule-local-port"
-                type="number"
-                value={localPort}
-                onChange={(e) => setLocalPort(e.target.value)}
-                placeholder="5432"
-                min={1}
-                max={65535}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
+        {/* Label */}
+        <div>
+          <label htmlFor="pf-label" className={labelClass}>
+            Label
+            <span className="ml-1 text-text-muted font-normal">(optional)</span>
+          </label>
+          <input
+            id="pf-label"
+            data-testid="rule-label-input"
+            type="text"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="My Database"
+            className={inputClass}
+          />
+        </div>
 
-            <ArrowRight size={15} strokeWidth={2} className="text-text-muted/40 mb-3 shrink-0" />
+        {/* Description */}
+        <div>
+          <label htmlFor="pf-desc" className={labelClass}>
+            Description
+            <span className="ml-1 text-text-muted font-normal">(optional)</span>
+          </label>
+          <textarea
+            id="pf-desc"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Production read replica for analytics..."
+            className={`${inputClass} resize-none`}
+          />
+        </div>
 
-            <div className="flex-1">
-              <label htmlFor="pf-remote-port" className={labelClass}>Remote Port</label>
-              <input
-                id="pf-remote-port"
-                data-testid="rule-remote-port"
-                type="number"
-                value={remotePort}
-                onChange={(e) => setRemotePort(e.target.value)}
-                placeholder="5432"
-                min={1}
-                max={65535}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
+        <SectionHeader>Ports</SectionHeader>
+
+        {/* Preset buttons */}
+        {!isEdit && (
+          <div className="flex flex-wrap gap-1.5">
+            {PORT_PRESETS.map((preset) => (
+              <button
+                key={preset.port}
+                type="button"
+                onClick={() => applyPreset(preset.port, preset.label)}
+                className={[
+                  "px-2 py-1 rounded-md text-[length:var(--text-2xs)] font-medium",
+                  "bg-bg-base border border-border text-text-muted",
+                  "hover:border-border-focus hover:text-text-secondary hover:bg-bg-subtle",
+                  "transition-all duration-[var(--duration-fast)]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                ].join(" ")}
+              >
+                {preset.label} ({preset.port})
+              </button>
+            ))}
           </div>
+        )}
 
-          {/* Destination host — resolved by the SSH server, so it can be the
-              server itself or any other machine reachable from it (#138). */}
-          <div>
-            <label htmlFor="pf-remote-host" className={labelClass}>Destination Host</label>
+        {/* Port inputs */}
+        <div className="flex gap-3 items-end">
+          <div className="flex-1">
+            <label htmlFor="pf-local-port" className={labelClass}>
+              Local Port
+            </label>
             <input
-              id="pf-remote-host"
-              data-testid="rule-remote-host"
-              type="text"
-              value={remoteHost}
-              onChange={(e) => setRemoteHost(e.target.value)}
-              placeholder={DEFAULT_REMOTE_HOST}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
+              id="pf-local-port"
+              data-testid="rule-local-port"
+              type="number"
+              value={localPort}
+              onChange={(e) => setLocalPort(e.target.value)}
+              placeholder="5432"
+              min={1}
+              max={65535}
               className={`${inputClass} font-mono`}
             />
-            <p className="mt-1 text-[length:var(--text-2xs)] text-text-muted">
-              Resolved from the SSH server. Keep <span className="font-mono">localhost</span> for
-              a service on the server itself, or enter another host it can reach (e.g. <span className="font-mono">db.internal</span>).
-            </p>
           </div>
 
-          <SectionHeader>Options</SectionHeader>
+          <ArrowRight size={15} strokeWidth={2} className="text-text-muted/40 mb-3 shrink-0" />
 
-          {/* Bind address */}
-          <div>
-            <label htmlFor="pf-bind" className={labelClass}>Bind Address</label>
-            <CustomSelect
-              id="pf-bind"
-              value={bindAddress}
-              onChange={setBindAddress}
-              options={[
-                { value: "127.0.0.1", label: "127.0.0.1 (local only)" },
-                { value: "0.0.0.0", label: "0.0.0.0 (all interfaces)" },
-              ]}
+          <div className="flex-1">
+            <label htmlFor="pf-remote-port" className={labelClass}>
+              Remote Port
+            </label>
+            <input
+              id="pf-remote-port"
+              data-testid="rule-remote-port"
+              type="number"
+              value={remotePort}
+              onChange={(e) => setRemotePort(e.target.value)}
+              placeholder="5432"
+              min={1}
+              max={65535}
+              className={`${inputClass} font-mono`}
             />
           </div>
+        </div>
 
-          {/* Auto-start */}
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <span className={labelClass}>Auto-start</span>
-              <p className="text-[length:var(--text-2xs)] text-text-muted">Start tunnel when host connects</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoStart}
-              onClick={() => setAutoStart(!autoStart)}
+        {/* Destination host — resolved by the SSH server, so it can be the
+              server itself or any other machine reachable from it (#138). */}
+        <div>
+          <label htmlFor="pf-remote-host" className={labelClass}>
+            Destination Host
+          </label>
+          <input
+            id="pf-remote-host"
+            data-testid="rule-remote-host"
+            type="text"
+            value={remoteHost}
+            onChange={(e) => setRemoteHost(e.target.value)}
+            placeholder={DEFAULT_REMOTE_HOST}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className={`${inputClass} font-mono`}
+          />
+          <p className="mt-1 text-[length:var(--text-2xs)] text-text-muted">
+            Resolved from the SSH server. Keep <span className="font-mono">localhost</span> for a
+            service on the server itself, or enter another host it can reach (e.g.{" "}
+            <span className="font-mono">db.internal</span>).
+          </p>
+        </div>
+
+        <SectionHeader>Options</SectionHeader>
+
+        {/* Bind address */}
+        <div>
+          <label htmlFor="pf-bind" className={labelClass}>
+            Bind Address
+          </label>
+          <CustomSelect
+            id="pf-bind"
+            value={bindAddress}
+            onChange={setBindAddress}
+            options={[
+              { value: "127.0.0.1", label: "127.0.0.1 (local only)" },
+              { value: "0.0.0.0", label: "0.0.0.0 (all interfaces)" },
+            ]}
+          />
+        </div>
+
+        {/* Auto-start */}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <span className={labelClass}>Auto-start</span>
+            <p className="text-[length:var(--text-2xs)] text-text-muted">
+              Start tunnel when host connects
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoStart}
+            onClick={() => setAutoStart(!autoStart)}
+            className={[
+              "relative w-9 h-5 rounded-full shrink-0",
+              "transition-colors duration-[var(--duration-fast)]",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              autoStart ? "bg-accent" : "bg-bg-muted",
+            ].join(" ")}
+          >
+            <span
               className={[
-                "relative w-9 h-5 rounded-full shrink-0",
-                "transition-colors duration-[var(--duration-fast)]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                autoStart ? "bg-accent" : "bg-bg-muted",
-              ].join(" ")}
-            >
-              <span className={[
                 "absolute top-0.5 left-0.5 w-4 h-4 rounded-full",
                 "transition-transform duration-[var(--duration-fast)]",
                 autoStart ? "translate-x-4 bg-text-primary" : "translate-x-0 bg-text-secondary",
-              ].join(" ")} />
-            </button>
-          </div>
-        </form>
+              ].join(" ")}
+            />
+          </button>
+        </div>
+      </form>
     </ModalShell>
   );
 }

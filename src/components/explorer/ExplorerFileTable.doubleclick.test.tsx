@@ -6,7 +6,12 @@ import { createSftpProvider } from "../../providers/sftp-provider";
 import { useSettingsStore, type EditorConfig } from "../../stores/settings-store";
 import type { ExplorerEntry } from "../../types/explorer";
 
-const EDITOR: EditorConfig = { id: "e1", name: "VS Code", execPath: "/usr/bin/code", args: "{path}" };
+const EDITOR: EditorConfig = {
+  id: "e1",
+  name: "VS Code",
+  execPath: "/usr/bin/code",
+  args: "{path}",
+};
 
 function entry(over: Partial<ExplorerEntry> = {}): ExplorerEntry {
   return {
@@ -100,7 +105,11 @@ describe("ExplorerFileTable — double-click action", () => {
   });
 
   it("falls back to download when 'open' is set but no editor is configured", () => {
-    useSettingsStore.setState({ explorerDoubleClickAction: "open", editors: [], defaultEditorId: null });
+    useSettingsStore.setState({
+      explorerDoubleClickAction: "open",
+      editors: [],
+      defaultEditorId: null,
+    });
     const { onDownload, onEditInEditor, dblClick } = renderTable([TEXT]);
     dblClick("config.yaml");
     expect(onDownload).toHaveBeenCalledWith(TEXT);

@@ -7,8 +7,8 @@ import { ModalShell, BTN_GHOST, BTN_PRIMARY } from "../shared/ModalShell";
 export const FOLDER_COLORS = [
   "oklch(0.700 0.150 250)", // accent blue
   "oklch(0.720 0.180 155)", // green
-  "oklch(0.750 0.160 80)",  // amber
-  "oklch(0.650 0.200 25)",  // red
+  "oklch(0.750 0.160 80)", // amber
+  "oklch(0.650 0.200 25)", // red
   "oklch(0.720 0.160 295)", // purple
   "oklch(0.700 0.150 200)", // teal
   "oklch(0.680 0.140 340)", // pink
@@ -47,22 +47,28 @@ export function SnippetFolderModal({ open, onClose, onSave }: SnippetFolderModal
     }
   }, [open]);
 
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) { setError("Folder name is required"); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave({ name: name.trim(), color });
-    } catch (err: unknown) {
-      setError(
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: string }).message)
-          : "Failed to save folder",
-      );
-      setSaving(false);
-    }
-  }, [name, color, onSave]);
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!name.trim()) {
+        setError("Folder name is required");
+        return;
+      }
+      setSaving(true);
+      setError(null);
+      try {
+        await onSave({ name: name.trim(), color });
+      } catch (err: unknown) {
+        setError(
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Failed to save folder",
+        );
+        setSaving(false);
+      }
+    },
+    [name, color, onSave],
+  );
 
   const inputClass = [
     "w-full rounded-lg bg-bg-base border border-border px-3 py-2",
@@ -139,7 +145,10 @@ export function SnippetFolderModal({ open, onClose, onSave }: SnippetFolderModal
         </div>
 
         {error && (
-          <p className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2" role="alert">
+          <p
+            className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2"
+            role="alert"
+          >
             {error}
           </p>
         )}

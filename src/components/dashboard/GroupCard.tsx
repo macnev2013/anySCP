@@ -58,12 +58,7 @@ export function GroupCard({ group, hostCount, isSelected, onSelect, onDelete }: 
           className="flex items-center justify-center w-9 h-9 rounded-lg"
           style={{ backgroundColor: `${group.color}20` }}
         >
-          <Icon
-            size={19}
-            strokeWidth={1.8}
-            style={{ color: group.color }}
-            aria-hidden="true"
-          />
+          <Icon size={19} strokeWidth={1.8} style={{ color: group.color }} aria-hidden="true" />
         </div>
 
         {/* Name */}

@@ -75,9 +75,7 @@ export const useTerminalSearchStore = create<TerminalSearchState>((set) => ({
       return { results };
     }),
 
-  toggleCaseSensitive: () =>
-    set((state) => ({ caseSensitive: !state.caseSensitive })),
+  toggleCaseSensitive: () => set((state) => ({ caseSensitive: !state.caseSensitive })),
 
-  toggleRegex: () =>
-    set((state) => ({ regex: !state.regex })),
+  toggleRegex: () => set((state) => ({ regex: !state.regex })),
 }));

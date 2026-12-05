@@ -76,9 +76,7 @@ describe("S3Browser — paged listings (issue #137)", () => {
 
     expect(await screen.findByTestId("s3-load-more")).toBeInTheDocument();
     expect(screen.getByTestId("s3-load-more-count")).toHaveTextContent("Showing 2 items");
-    expect(listCalls()).toEqual([
-      { s3SessionId: SESSION_ID, prefix: "", continuationToken: null },
-    ]);
+    expect(listCalls()).toEqual([{ s3SessionId: SESSION_ID, prefix: "", continuationToken: null }]);
   });
 
   it("Load more fetches the next page with the token and appends it", async () => {
@@ -90,16 +88,17 @@ describe("S3Browser — paged listings (issue #137)", () => {
     render(<S3Browser sessionId={SESSION_ID} />);
     fireEvent.click(await screen.findByTestId("s3-load-more-button"));
 
-    await waitFor(() =>
-      expect(screen.queryByTestId("s3-load-more")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByTestId("s3-load-more")).not.toBeInTheDocument());
     expect(listCalls()[1]).toEqual({
       s3SessionId: SESSION_ID,
       prefix: "",
       continuationToken: "tok-1",
     });
     expect(
-      useS3Store.getState().sessions.get(SESSION_ID)!.entries.map((e) => e.name),
+      useS3Store
+        .getState()
+        .sessions.get(SESSION_ID)!
+        .entries.map((e) => e.name),
     ).toEqual(["a.txt", "b.txt", "c.txt"]);
   });
 

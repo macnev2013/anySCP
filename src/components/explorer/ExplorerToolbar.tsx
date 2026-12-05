@@ -68,10 +68,7 @@ const SEGMENT_BTN_LINK_CLASS =
  * listing uses the "/" delimiter, so a prefix without it would show the
  * folder itself instead of its contents.
  */
-function normalizePath(
-  providerType: FileSystemProvider["type"],
-  raw: string,
-): string {
+function normalizePath(providerType: FileSystemProvider["type"], raw: string): string {
   const trimmed = raw.trim();
   if (providerType === "sftp") {
     const stripped = trimmed.replace(/\/+$/, "");
@@ -151,8 +148,7 @@ export const ExplorerToolbar = memo(function ExplorerToolbar({
     () => onNavigate(providerType === "sftp" ? "/" : ""),
     [onNavigate, providerType],
   );
-  const isAtRoot =
-    providerType === "sftp" ? currentPath === "/" : currentPath === "";
+  const isAtRoot = providerType === "sftp" ? currentPath === "/" : currentPath === "";
 
   return (
     <div className="flex items-center h-10 px-2 border-b border-border bg-bg-surface shrink-0 gap-1 no-select">
@@ -207,10 +203,7 @@ export const ExplorerToolbar = memo(function ExplorerToolbar({
             const isRoot = index === 0;
 
             return (
-              <span
-                key={`${seg.path}-${index}`}
-                className="flex items-center shrink-0"
-              >
+              <span key={`${seg.path}-${index}`} className="flex items-center shrink-0">
                 {!isRoot && (
                   <ChevronRight
                     size={12}

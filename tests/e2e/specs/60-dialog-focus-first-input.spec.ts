@@ -8,28 +8,27 @@ import { openNewS3Dialog } from "../helpers/s3.js";
 
 /** Wait until the focused element carries the given data-testid. */
 async function waitForFocusedTestId(testid: string): Promise<void> {
-    await browser.waitUntil(
-        async () =>
-            (await browser.execute(
-                () => document.activeElement?.getAttribute("data-testid") ?? "",
-            )) === testid,
-        { timeout: 5_000, timeoutMsg: `focus never landed on '${testid}'` },
-    );
+  await browser.waitUntil(
+    async () =>
+      (await browser.execute(() => document.activeElement?.getAttribute("data-testid") ?? "")) ===
+      testid,
+    { timeout: 5_000, timeoutMsg: `focus never landed on '${testid}'` },
+  );
 }
 
 describe("dialog focuses first input on open", () => {
-    beforeEach(async () => {
-        await resetApp();
-        await waitForDashboard();
-    });
+  beforeEach(async () => {
+    await resetApp();
+    await waitForDashboard();
+  });
 
-    it("focuses the Label field when the new-host dialog opens", async () => {
-        await openNewHostModal();
-        await waitForFocusedTestId("host-modal-label");
-    });
+  it("focuses the Label field when the new-host dialog opens", async () => {
+    await openNewHostModal();
+    await waitForFocusedTestId("host-modal-label");
+  });
 
-    it("focuses the Label field when the new-S3 dialog opens", async () => {
-        await openNewS3Dialog();
-        await waitForFocusedTestId("s3-dialog-label");
-    });
+  it("focuses the Label field when the new-S3 dialog opens", async () => {
+    await openNewS3Dialog();
+    await waitForFocusedTestId("s3-dialog-label");
+  });
 });

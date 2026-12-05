@@ -28,22 +28,30 @@ export function useSftpTransfers() {
         try {
           const items = await invoke<TransferEvent[]>("sftp_list_transfers");
           hydrate(items);
-        } catch { /* Backend may not have this command yet */ }
+        } catch {
+          /* Backend may not have this command yet */
+        }
 
         // Hydrate SCP transfers
         try {
           const scpItems = await invoke<TransferEvent[]>("scp_list_transfers");
           hydrate(scpItems);
-        } catch { /* Backend may not have this command yet */ }
+        } catch {
+          /* Backend may not have this command yet */
+        }
 
         // Hydrate S3 transfers
         try {
           const s3Items = await invoke<TransferEvent[]>("s3_list_transfers");
           hydrate(s3Items);
-        } catch { /* Backend may not have this command yet */ }
-      } catch { /* Not in Tauri context */ }
+        } catch {
+          /* Backend may not have this command yet */
+        }
+      } catch {
+        /* Not in Tauri context */
+      }
     })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Listen for live SFTP transfer events
@@ -82,12 +90,20 @@ export function useSftpTransfers() {
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
-      } catch { /* Tauri API not available */ }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
+      } catch {
+        /* Tauri API not available */
+      }
     })();
 
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
   }, [updateTransfer, setPopoverOpen, setHostLabel]);
 
   // Listen for live SCP transfer events (SCP sessions share the sftp store)
@@ -125,12 +141,20 @@ export function useSftpTransfers() {
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
-      } catch { /* Tauri API not available */ }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
+      } catch {
+        /* Tauri API not available */
+      }
     })();
 
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
   }, [updateTransfer, setPopoverOpen, setHostLabel]);
 
   // Listen for live S3 transfer events
@@ -168,12 +192,20 @@ export function useSftpTransfers() {
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
-      } catch { /* Tauri API not available */ }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
+      } catch {
+        /* Tauri API not available */
+      }
     })();
 
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
   }, [updateTransfer, setPopoverOpen, setHostLabel]);
 }
 
@@ -182,9 +214,11 @@ export function useSftpTransfers() {
 // otherwise too fast/short to script). Mirrors the `__e2e*` invoke wrappers in
 // the stores; the import is bundled so it resolves inside the app context.
 if (typeof window !== "undefined") {
-  (window as unknown as {
-    __e2eEmitTransfer?: (event: string, payload: unknown) => Promise<void>;
-  }).__e2eEmitTransfer = async (event, payload) => {
+  (
+    window as unknown as {
+      __e2eEmitTransfer?: (event: string, payload: unknown) => Promise<void>;
+    }
+  ).__e2eEmitTransfer = async (event, payload) => {
     const { emit } = await import("@tauri-apps/api/event");
     await emit(event, payload);
   };

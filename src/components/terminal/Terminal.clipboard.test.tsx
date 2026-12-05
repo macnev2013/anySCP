@@ -33,7 +33,12 @@ vi.mock("../../stores/terminal-instances", () => {
       return { dispose: mocks.dispose };
     },
   };
-  const entry = { term, element: document.createElement("div"), fitAddon: { fit: mocks.fit }, resizeTimer: null };
+  const entry = {
+    term,
+    element: document.createElement("div"),
+    fitAddon: { fit: mocks.fit },
+    resizeTimer: null,
+  };
   return {
     ensureTerminal: () => entry,
     getTerminal: () => entry,
@@ -53,9 +58,16 @@ const container = () => document.querySelector(`[data-testid="terminal-${SID}"]`
 
 beforeAll(() => {
   // jsdom lacks both; Terminal's mount effect uses them.
-  class RO { observe() {} unobserve() {} disconnect() {} }
+  class RO {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
   (globalThis as unknown as { ResizeObserver: typeof RO }).ResizeObserver = RO;
-  Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: Promise.resolve() },
+  });
 });
 
 describe("Terminal — clipboard behaviours (#71)", () => {

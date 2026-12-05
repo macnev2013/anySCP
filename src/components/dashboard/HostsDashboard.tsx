@@ -1,10 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Search, Plus, ArrowLeft, FolderPlus, Import, Cloud } from "lucide-react";
 import {
   DndContext,
@@ -58,8 +52,15 @@ async function cancelConnectAttempt(attemptId: string) {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function HostsDashboard() {
-  const { hosts, loadHosts, recentConnections, loadRecent, duplicateHost, deleteHost, reorderHosts } =
-    useHostsStore();
+  const {
+    hosts,
+    loadHosts,
+    recentConnections,
+    loadRecent,
+    duplicateHost,
+    deleteHost,
+    reorderHosts,
+  } = useHostsStore();
   const { groups, loadGroups, createGroup, deleteGroup, reorderGroups } = useGroupsStore();
   const setEditingHostId = useUiStore((s) => s.setEditingHostId);
 
@@ -97,7 +98,12 @@ export function HostsDashboard() {
       cancelled = true;
       setConnectingHost(null);
     };
-    setConnectingHost({ label: conn.label, error: null, retry: () => void handleS3Connect(conn), cancel });
+    setConnectingHost({
+      label: conn.label,
+      error: null,
+      retry: () => void handleS3Connect(conn),
+      cancel,
+    });
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("s3_reconnect", { id: conn.id });
@@ -110,10 +116,16 @@ export function HostsDashboard() {
       useTabStore.getState().addTab({ type: "s3", id: conn.id, label: conn.label });
     } catch (err) {
       if (cancelled) return;
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message)
-        : "S3 connection failed";
-      setConnectingHost({ label: conn.label, error: msg, retry: () => void handleS3Connect(conn), cancel: null });
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: string }).message)
+          : "S3 connection failed";
+      setConnectingHost({
+        label: conn.label,
+        error: msg,
+        retry: () => void handleS3Connect(conn),
+        cancel: null,
+      });
     }
   };
 
@@ -122,11 +134,18 @@ export function HostsDashboard() {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("s3_delete_connection", { id: conn.id });
       await loadS3Connections();
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   };
 
   // Connection dialog state
-  const [connectingHost, setConnectingHost] = useState<{ label: string; error: string | null; retry: (() => void) | null; cancel: (() => void) | null } | null>(null);
+  const [connectingHost, setConnectingHost] = useState<{
+    label: string;
+    error: string | null;
+    retry: (() => void) | null;
+    cancel: (() => void) | null;
+  } | null>(null);
 
   // Load data on mount
   useEffect(() => {
@@ -135,7 +154,6 @@ export function HostsDashboard() {
     void loadRecent();
     void loadS3Connections();
   }, [loadHosts, loadGroups, loadRecent, loadS3Connections]);
-
 
   // ─── Derived data ─────────────────────────────────────────────────────────
 
@@ -202,153 +220,167 @@ export function HostsDashboard() {
 
   // Connect directly using saved credentials from the vault.
   // If connection fails (e.g., no saved credential), the error shows in the terminal overlay.
-  const connectToHost = useCallback(
-    async (host: SavedHost) => {
-      const label = host.label || `${host.username}@${host.host}`;
-      const attemptId = crypto.randomUUID();
-      let cancelled = false;
-      const cancel = () => {
-        cancelled = true;
-        void cancelConnectAttempt(attemptId);
-        setConnectingHost(null);
-      };
-      setConnectingHost({ label, error: null, retry: () => void connectToHost(host), cancel });
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const addSession = useSessionStore.getState().addSession;
-        const sessionId = await invoke<string>("connect_saved_host", { hostId: host.id, attemptId });
-        if (cancelled) {
-          void invoke("ssh_disconnect", { sessionId });
-          return;
-        }
-        const hostLabel = host.label || `${host.username}@${host.host}`;
-        addSession(sessionId, {
-          host: host.host,
-          port: host.port,
-          username: host.username,
-          label: host.label || undefined,
-          auth_method: { type: "password", password: "" },
-        });
-        void useHostsStore.getState().recordConnection(host.id);
-        setConnectingHost(null);
-        useTabStore.getState().addTab({ type: "terminal", id: sessionId, label: hostLabel });
-      } catch (err) {
-        if (cancelled) return;
-        const msg = err && typeof err === "object" && "message" in err
+  const connectToHost = useCallback(async (host: SavedHost) => {
+    const label = host.label || `${host.username}@${host.host}`;
+    const attemptId = crypto.randomUUID();
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      void cancelConnectAttempt(attemptId);
+      setConnectingHost(null);
+    };
+    setConnectingHost({ label, error: null, retry: () => void connectToHost(host), cancel });
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const addSession = useSessionStore.getState().addSession;
+      const sessionId = await invoke<string>("connect_saved_host", { hostId: host.id, attemptId });
+      if (cancelled) {
+        void invoke("ssh_disconnect", { sessionId });
+        return;
+      }
+      const hostLabel = host.label || `${host.username}@${host.host}`;
+      addSession(sessionId, {
+        host: host.host,
+        port: host.port,
+        username: host.username,
+        label: host.label || undefined,
+        auth_method: { type: "password", password: "" },
+      });
+      void useHostsStore.getState().recordConnection(host.id);
+      setConnectingHost(null);
+      useTabStore.getState().addTab({ type: "terminal", id: sessionId, label: hostLabel });
+    } catch (err) {
+      if (cancelled) return;
+      const msg =
+        err && typeof err === "object" && "message" in err
           ? String((err as { message: string }).message)
           : "Connection failed. Check host, port, and credentials.";
-        setConnectingHost({ label, error: msg, retry: () => void connectToHost(host), cancel: null });
-      }
-    },
-    [],
-  );
+      setConnectingHost({ label, error: msg, retry: () => void connectToHost(host), cancel: null });
+    }
+  }, []);
 
-  const handleRecentConnect = useCallback(
-    async (conn: RecentConnection) => {
-      const label = conn.host_label || `${conn.username}@${conn.host}`;
-      const attemptId = crypto.randomUUID();
-      let cancelled = false;
-      const cancel = () => {
-        cancelled = true;
-        void cancelConnectAttempt(attemptId);
-        setConnectingHost(null);
-      };
-      setConnectingHost({ label, error: null, retry: () => void handleRecentConnect(conn), cancel });
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const addSession = useSessionStore.getState().addSession;
-        const sessionId = await invoke<string>("connect_saved_host", { hostId: conn.host_id, attemptId });
-        if (cancelled) {
-          void invoke("ssh_disconnect", { sessionId });
-          return;
-        }
-        const connLabel = conn.host_label || `${conn.username}@${conn.host}`;
-        addSession(sessionId, {
-          host: conn.host,
-          port: conn.port,
-          username: conn.username,
-          label: conn.host_label || undefined,
-          auth_method: { type: "password", password: "" },
-        });
-        void useHostsStore.getState().recordConnection(conn.host_id);
-        setConnectingHost(null);
-        useTabStore.getState().addTab({ type: "terminal", id: sessionId, label: connLabel });
-      } catch (err) {
-        if (cancelled) return;
-        const msg = err && typeof err === "object" && "message" in err
+  const handleRecentConnect = useCallback(async (conn: RecentConnection) => {
+    const label = conn.host_label || `${conn.username}@${conn.host}`;
+    const attemptId = crypto.randomUUID();
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      void cancelConnectAttempt(attemptId);
+      setConnectingHost(null);
+    };
+    setConnectingHost({ label, error: null, retry: () => void handleRecentConnect(conn), cancel });
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const addSession = useSessionStore.getState().addSession;
+      const sessionId = await invoke<string>("connect_saved_host", {
+        hostId: conn.host_id,
+        attemptId,
+      });
+      if (cancelled) {
+        void invoke("ssh_disconnect", { sessionId });
+        return;
+      }
+      const connLabel = conn.host_label || `${conn.username}@${conn.host}`;
+      addSession(sessionId, {
+        host: conn.host,
+        port: conn.port,
+        username: conn.username,
+        label: conn.host_label || undefined,
+        auth_method: { type: "password", password: "" },
+      });
+      void useHostsStore.getState().recordConnection(conn.host_id);
+      setConnectingHost(null);
+      useTabStore.getState().addTab({ type: "terminal", id: sessionId, label: connLabel });
+    } catch (err) {
+      if (cancelled) return;
+      const msg =
+        err && typeof err === "object" && "message" in err
           ? String((err as { message: string }).message)
           : "Connection failed.";
-        setConnectingHost({ label, error: msg, retry: () => void handleRecentConnect(conn), cancel: null });
-      }
-    },
-    [],
-  );
+      setConnectingHost({
+        label,
+        error: msg,
+        retry: () => void handleRecentConnect(conn),
+        cancel: null,
+      });
+    }
+  }, []);
 
   // Explore: connect SSH + open a file browser + switch to Files page.
   // Prefers SFTP; transparently falls back to SCP on the same SSH connection
   // when the server has the SFTP subsystem disabled — the user never picks.
   // NOTE: We don't call addSession — the SSH connection lives in Rust's SshManager
   // but we don't need a terminal pane for file-only connections.
-  const exploreHost = useCallback(
-    async (host: SavedHost) => {
-      const label = host.label || `${host.username}@${host.host}`;
-      const attemptId = crypto.randomUUID();
-      let cancelled = false;
-      const cancel = () => {
-        cancelled = true;
-        void cancelConnectAttempt(attemptId);
-        setConnectingHost(null);
-      };
-      setConnectingHost({ label, error: null, retry: () => void exploreHost(host), cancel });
+  const exploreHost = useCallback(async (host: SavedHost) => {
+    const label = host.label || `${host.username}@${host.host}`;
+    const attemptId = crypto.randomUUID();
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      void cancelConnectAttempt(attemptId);
+      setConnectingHost(null);
+    };
+    setConnectingHost({ label, error: null, retry: () => void exploreHost(host), cancel });
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+
+      const sessionId = await invoke<string>("connect_saved_host_no_pty", {
+        hostId: host.id,
+        attemptId,
+      });
+      if (cancelled) {
+        // The handshake settled before the cancel landed — tear the bare
+        // connection down, otherwise nothing ever references it again.
+        void invoke("ssh_disconnect", { sessionId });
+        return;
+      }
+
+      let explorerSessionId: string;
+      let transport: "sftp" | "scp" = "sftp";
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-
-        const sessionId = await invoke<string>("connect_saved_host_no_pty", { hostId: host.id, attemptId });
-        if (cancelled) {
-          // The handshake settled before the cancel landed — tear the bare
-          // connection down, otherwise nothing ever references it again.
-          void invoke("ssh_disconnect", { sessionId });
-          return;
-        }
-
-        let explorerSessionId: string;
-        let transport: "sftp" | "scp" = "sftp";
+        explorerSessionId = await invoke<string>("sftp_open", { sessionId });
+      } catch (sftpErr) {
+        // SFTP subsystem unavailable — retry over SCP on the same connection.
         try {
-          explorerSessionId = await invoke<string>("sftp_open", { sessionId });
-        } catch (sftpErr) {
-          // SFTP subsystem unavailable — retry over SCP on the same connection.
-          try {
-            explorerSessionId = await invoke<string>("scp_open", { sessionId });
-            transport = "scp";
-          } catch {
-            // Surface the original SFTP error if SCP also fails.
-            throw sftpErr;
-          }
+          explorerSessionId = await invoke<string>("scp_open", { sessionId });
+          transport = "scp";
+        } catch {
+          // Surface the original SFTP error if SCP also fails.
+          throw sftpErr;
         }
+      }
 
-        if (cancelled) {
-          // Cancel landed while the explorer channel was opening — drop the
-          // explorer session and the connection beneath it; no tab was added.
-          if (transport === "sftp") void invoke("sftp_close", { sftpSessionId: explorerSessionId });
-          else void invoke("scp_close", { scpSessionId: explorerSessionId });
-          void invoke("ssh_disconnect", { sessionId });
-          return;
-        }
+      if (cancelled) {
+        // Cancel landed while the explorer channel was opening — drop the
+        // explorer session and the connection beneath it; no tab was added.
+        if (transport === "sftp") void invoke("sftp_close", { sftpSessionId: explorerSessionId });
+        else void invoke("scp_close", { scpSessionId: explorerSessionId });
+        void invoke("ssh_disconnect", { sessionId });
+        return;
+      }
 
-        useSftpStore.getState().openSession(explorerSessionId, sessionId, label, host.username, false, host.start_directory ?? undefined);
+      useSftpStore
+        .getState()
+        .openSession(
+          explorerSessionId,
+          sessionId,
+          label,
+          host.username,
+          false,
+          host.start_directory ?? undefined,
+        );
 
-        setConnectingHost(null);
-        useTabStore.getState().addTab({ type: "sftp", id: explorerSessionId, label, transport });
-      } catch (err) {
-        if (cancelled) return;
-        const msg = err && typeof err === "object" && "message" in err
+      setConnectingHost(null);
+      useTabStore.getState().addTab({ type: "sftp", id: explorerSessionId, label, transport });
+    } catch (err) {
+      if (cancelled) return;
+      const msg =
+        err && typeof err === "object" && "message" in err
           ? String((err as { message: string }).message)
           : "Connection failed.";
-        setConnectingHost({ label, error: msg, retry: () => void exploreHost(host), cancel: null });
-      }
-    },
-    [],
-  );
+      setConnectingHost({ label, error: msg, retry: () => void exploreHost(host), cancel: null });
+    }
+  }, []);
 
   // ─── Host action handlers ──────────────────────────────────────────────────
 
@@ -552,9 +584,7 @@ export function HostsDashboard() {
 
   // ─── Active group label (breadcrumb) ──────────────────────────────────────
 
-  const activeGroup = selectedGroupId
-    ? groups.find((g) => g.id === selectedGroupId)
-    : null;
+  const activeGroup = selectedGroupId ? groups.find((g) => g.id === selectedGroupId) : null;
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
@@ -562,11 +592,12 @@ export function HostsDashboard() {
     <>
       <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
         <div className="max-w-4xl w-full mx-auto px-8 py-8 flex flex-col gap-8">
-
           {/* ── Page title ── */}
           <div>
             <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">Hosts</h1>
-            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">Manage your saved servers, organize them into groups, and connect with one click</p>
+            <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
+              Manage your saved servers, organize them into groups, and connect with one click
+            </p>
           </div>
 
           {/* ── Search bar ── */}
@@ -686,10 +717,7 @@ export function HostsDashboard() {
                 collisionDetection={closestCenter}
                 onDragEnd={handleGroupDragEnd}
               >
-                <SortableContext
-                  items={groups.map((g) => g.id)}
-                  strategy={rectSortingStrategy}
-                >
+                <SortableContext items={groups.map((g) => g.id)} strategy={rectSortingStrategy}>
                   <div className="grid grid-cols-3 gap-2.5">
                     {groups.map((group) => (
                       <SortableCard key={group.id} id={group.id}>
@@ -785,10 +813,7 @@ export function HostsDashboard() {
                 collisionDetection={closestCenter}
                 onDragEnd={handleS3DragEnd}
               >
-                <SortableContext
-                  items={filteredS3.map((c) => c.id)}
-                  strategy={rectSortingStrategy}
-                >
+                <SortableContext items={filteredS3.map((c) => c.id)} strategy={rectSortingStrategy}>
                   <div className="grid grid-cols-3 gap-2.5">
                     {filteredS3.map((conn) => (
                       <SortableCard key={conn.id} id={conn.id}>
@@ -827,13 +852,21 @@ export function HostsDashboard() {
       )}
 
       {s3DialogOpen && (
-        <S3ConnectDialog onClose={() => { setS3DialogOpen(false); void loadS3Connections(); }} />
+        <S3ConnectDialog
+          onClose={() => {
+            setS3DialogOpen(false);
+            void loadS3Connections();
+          }}
+        />
       )}
 
       {editingS3Connection && (
         <S3ConnectDialog
           editConnection={editingS3Connection}
-          onClose={() => { setEditingS3Connection(null); void loadS3Connections(); }}
+          onClose={() => {
+            setEditingS3Connection(null);
+            void loadS3Connections();
+          }}
         />
       )}
 

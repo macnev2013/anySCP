@@ -68,9 +68,7 @@ describe("s3-store reorderConnections", () => {
   it("reverts to the previous order and rethrows when persistence fails", async () => {
     invoke.mockRejectedValue(new Error("db locked"));
 
-    await expect(
-      useS3Store.getState().reorderConnections([c, b, a]),
-    ).rejects.toThrow("db locked");
+    await expect(useS3Store.getState().reorderConnections([c, b, a])).rejects.toThrow("db locked");
 
     // Order rolled back to the pre-drag state.
     expect(useS3Store.getState().connections).toEqual([a, b, c]);

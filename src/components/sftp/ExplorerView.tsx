@@ -4,7 +4,12 @@ import { AlertCircle } from "lucide-react";
 import { useSftpStore } from "../../stores/sftp-store";
 import { useTabStore } from "../../stores/tab-store";
 import type { SftpEntry } from "../../types";
-import type { ExplorerEntry, ExplorerClipboard, ChmodResult, DragOutResult } from "../../types/explorer";
+import type {
+  ExplorerEntry,
+  ExplorerClipboard,
+  ChmodResult,
+  DragOutResult,
+} from "../../types/explorer";
 import { ExplorerToolbar, ExplorerFileTable, ExplorerDropZone } from "../explorer";
 import { DropOverwriteDialog } from "./DropOverwriteDialog";
 import { createSftpProvider, toExplorerEntry } from "../../providers/sftp-provider";
@@ -29,7 +34,11 @@ interface ExplorerViewProps {
   isActive?: boolean;
 }
 
-export function ExplorerView({ sessionId, transport = "sftp", isActive = true }: ExplorerViewProps) {
+export function ExplorerView({
+  sessionId,
+  transport = "sftp",
+  isActive = true,
+}: ExplorerViewProps) {
   const session = useSftpStore((s) => s.sessions.get(sessionId));
   const setEntries = useSftpStore((s) => s.setEntries);
   const setLoading = useSftpStore((s) => s.setLoading);
@@ -127,7 +136,9 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
 
     (async () => {
       try {
-        type DragDropTarget = { onDragDropEvent: (cb: (e: DragDropEventPayload) => void) => Promise<() => void> };
+        type DragDropTarget = {
+          onDragDropEvent: (cb: (e: DragDropEventPayload) => void) => Promise<() => void>;
+        };
         let appWindow: DragDropTarget | null = null;
 
         try {
@@ -175,7 +186,12 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
               // the upload proceed — a real failure surfaces in the popover.
               let conflicts: string[] = [];
               try {
-                const existing = await explorerInvoke<SftpEntry[]>(transport, "list_dir", sessionId, { path: remoteDir });
+                const existing = await explorerInvoke<SftpEntry[]>(
+                  transport,
+                  "list_dir",
+                  sessionId,
+                  { path: remoteDir },
+                );
                 conflicts = conflictingNames(paths, new Set(existing.map((e) => e.name)));
               } catch {
                 // Skip the pre-check; proceed to upload.
@@ -189,7 +205,9 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
               }
 
               await uploadDropped(paths, remoteDir);
-              setTimeout(() => { isProcessingDrop.current = false; }, 500);
+              setTimeout(() => {
+                isProcessingDrop.current = false;
+              }, 500);
             })();
           } else {
             setIsDragOver(false);
@@ -197,14 +215,20 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
       } catch {
         // Tauri API not available in browser/test context
       }
     })();
 
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
   }, [sessionId, transport, isActive, resolveDropDir, uploadDropped]);
 
   // ─── Auto-refresh on upload completion ────────────────────────────────────
@@ -224,7 +248,8 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
           status: string;
         }>(transferEventName(transport), (event) => {
           const { direction, status } = event.payload;
-          const sid = transport === "scp" ? event.payload.scp_session_id : event.payload.sftp_session_id;
+          const sid =
+            transport === "scp" ? event.payload.scp_session_id : event.payload.sftp_session_id;
           if (sid === sessionId && direction === "Upload" && status === "Completed") {
             setTimeout(() => {
               const path = currentPathRef.current;
@@ -233,13 +258,20 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
       } catch {
         // Not in Tauri context
       }
     })();
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, transport]);
 
   // ─── Navigation ──────────────────────────────────────────────────────────
@@ -248,7 +280,9 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
     async (path: string) => {
       setLoading(sessionId, true);
       try {
-        const entries = await explorerInvoke<SftpEntry[]>(transport, "list_dir", sessionId, { path });
+        const entries = await explorerInvoke<SftpEntry[]>(transport, "list_dir", sessionId, {
+          path,
+        });
         setEntries(sessionId, path, entries);
       } catch (err: unknown) {
         setError(sessionId, errorMessage(err, "Failed to list directory"));
@@ -276,7 +310,11 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
       });
 
       // 2. Close old session on the server (best-effort).
-      try { await invoke("sftp_close", { sftpSessionId: sessionId }); } catch { /* ignore */ }
+      try {
+        await invoke("sftp_close", { sftpSessionId: sessionId });
+      } catch {
+        /* ignore */
+      }
 
       // 3. Swap the store entry (preserves currentPath so the remount lands
       //    in the same directory).
@@ -298,7 +336,16 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
       // on failure or a closed tab it re-enables the button.
       setTogglingSudo(false);
     }
-  }, [transport, togglingSudo, sudoMode, sessionId, sshSessionId, swapSession, replaceTabId, setError]);
+  }, [
+    transport,
+    togglingSudo,
+    sudoMode,
+    sessionId,
+    sshSessionId,
+    swapSession,
+    replaceTabId,
+    setError,
+  ]);
 
   // On mount: reload the preserved directory (e.g. after a sudo-toggle
   // remount), otherwise land in the host's configured start directory and
@@ -318,7 +365,9 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
       // directory transparently falls through to the home dir.
       const tryList = async (path: string): Promise<boolean> => {
         try {
-          const entries = await explorerInvoke<SftpEntry[]>(transport, "list_dir", sessionId, { path });
+          const entries = await explorerInvoke<SftpEntry[]>(transport, "list_dir", sessionId, {
+            path,
+          });
           setEntries(sessionId, path, entries);
           return true;
         } catch {
@@ -360,68 +409,74 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
       if (home && (await tryList(home))) return;
       await loadDirectory("/");
     })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, transport]);
 
   // ─── Download ─────────────────────────────────────────────────────────────
 
-  const handleDownload = useCallback(async (entry: ExplorerEntry) => {
-    try {
-      if (entry.entryType === "Directory") {
-        const { open } = await import("@tauri-apps/plugin-dialog");
-        const localDir = await open({
-          directory: true,
-          title: `Download "${entry.name}" to…`,
-        }) as string | null;
-        if (!localDir) return;
+  const handleDownload = useCallback(
+    async (entry: ExplorerEntry) => {
+      try {
+        if (entry.entryType === "Directory") {
+          const { open } = await import("@tauri-apps/plugin-dialog");
+          const localDir = (await open({
+            directory: true,
+            title: `Download "${entry.name}" to…`,
+          })) as string | null;
+          if (!localDir) return;
 
-        await explorerInvoke(transport, "enqueue_download", sessionId, {
-          remotePaths: [entry.id],
-          localDir,
-        });
-      } else {
-        const { save } = await import("@tauri-apps/plugin-dialog");
-        const savePath = await save({
-          defaultPath: entry.name,
-          title: `Save "${entry.name}" as…`,
-        });
-        if (!savePath) return;
+          await explorerInvoke(transport, "enqueue_download", sessionId, {
+            remotePaths: [entry.id],
+            localDir,
+          });
+        } else {
+          const { save } = await import("@tauri-apps/plugin-dialog");
+          const savePath = await save({
+            defaultPath: entry.name,
+            title: `Save "${entry.name}" as…`,
+          });
+          if (!savePath) return;
 
-        // Use the single-file download API with the full user-chosen path,
-        // so a renamed file is saved under the name the user picked.
-        await explorerInvoke(transport, "download", sessionId, {
-          remotePath: entry.id,
-          localPath: savePath,
-        });
+          // Use the single-file download API with the full user-chosen path,
+          // so a renamed file is saved under the name the user picked.
+          await explorerInvoke(transport, "download", sessionId, {
+            remotePath: entry.id,
+            localPath: savePath,
+          });
+        }
+      } catch (err) {
+        console.error("Download failed:", err);
       }
-    } catch (err) {
-      console.error("Download failed:", err);
-    }
-  }, [sessionId, transport]);
+    },
+    [sessionId, transport],
+  );
 
   // Download several selected entries at once. Unlike the single-file path
   // (which lets you rename via a Save dialog), this asks for a destination
   // folder once and downloads everything into it under their original names.
   // `enqueue_download` accepts a mix of files and folders and recurses into
   // folders, so one call covers the whole selection.
-  const handleDownloadMany = useCallback(async (entries: ExplorerEntry[]) => {
-    if (entries.length === 0) return;
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const localDir = await open({
-        directory: true,
-        title: `Download ${entries.length} items to…`,
-      }) as string | null;
-      if (!localDir) return;
+  const handleDownloadMany = useCallback(
+    async (entries: ExplorerEntry[]) => {
+      if (entries.length === 0) return;
+      try {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        const localDir = (await open({
+          directory: true,
+          title: `Download ${entries.length} items to…`,
+        })) as string | null;
+        if (!localDir) return;
 
-      await explorerInvoke(transport, "enqueue_download", sessionId, {
-        remotePaths: entries.map((e) => e.id),
-        localDir,
-      });
-    } catch (err) {
-      console.error("Download failed:", err);
-    }
-  }, [sessionId, transport]);
+        await explorerInvoke(transport, "enqueue_download", sessionId, {
+          remotePaths: entries.map((e) => e.id),
+          localDir,
+        });
+      } catch (err) {
+        console.error("Download failed:", err);
+      }
+    },
+    [sessionId, transport],
+  );
 
   // ─── Drag-out (Explorer → OS desktop/Finder) ──────────────────────────────
   //
@@ -440,40 +495,43 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
   // disk (bounded by a backend size cap), so for big selections the drag may
   // only begin after the mouse is released. The re-entrancy guard below stops a
   // retry from re-downloading the same selection.
-  const handleDragOut = useCallback((entries: ExplorerEntry[]) => {
-    if (isDraggingOut.current) return; // a drag-out is already staging/dragging
-    isDraggingOut.current = true;
-    void (async () => {
-      // Staging a large selection blocks before the OS drag can attach; show a
-      // "Preparing…" toast only if it's slow enough to notice, and clear it once
-      // the drag begins/ends.
-      let prepToast: string | null = null;
-      const prepTimer = setTimeout(() => {
-        prepToast = toast.info("Preparing download…");
-      }, 400);
-      try {
-        const remotePaths = entries.map((en) => en.id);
-        const { dropped, count } = await explorerInvoke<DragOutResult>(
-          transport,
-          "drag_out",
-          sessionId,
-          { remotePaths },
-        );
-        // The OS copies asynchronously after the drop and gives no completion
-        // signal; the backend's drop result is the only success hook, so only
-        // confirm when the drag actually dropped (not when it was cancelled).
-        if (dropped && count > 0) {
-          toast.success(`Downloaded ${count} ${count === 1 ? "item" : "items"}`);
+  const handleDragOut = useCallback(
+    (entries: ExplorerEntry[]) => {
+      if (isDraggingOut.current) return; // a drag-out is already staging/dragging
+      isDraggingOut.current = true;
+      void (async () => {
+        // Staging a large selection blocks before the OS drag can attach; show a
+        // "Preparing…" toast only if it's slow enough to notice, and clear it once
+        // the drag begins/ends.
+        let prepToast: string | null = null;
+        const prepTimer = setTimeout(() => {
+          prepToast = toast.info("Preparing download…");
+        }, 400);
+        try {
+          const remotePaths = entries.map((en) => en.id);
+          const { dropped, count } = await explorerInvoke<DragOutResult>(
+            transport,
+            "drag_out",
+            sessionId,
+            { remotePaths },
+          );
+          // The OS copies asynchronously after the drop and gives no completion
+          // signal; the backend's drop result is the only success hook, so only
+          // confirm when the drag actually dropped (not when it was cancelled).
+          if (dropped && count > 0) {
+            toast.success(`Downloaded ${count} ${count === 1 ? "item" : "items"}`);
+          }
+        } catch (err) {
+          toast.error(`Download failed: ${errorMessage(err)}`);
+        } finally {
+          clearTimeout(prepTimer);
+          if (prepToast) toast.dismiss(prepToast);
+          isDraggingOut.current = false;
         }
-      } catch (err) {
-        toast.error(`Download failed: ${errorMessage(err)}`);
-      } finally {
-        clearTimeout(prepTimer);
-        if (prepToast) toast.dismiss(prepToast);
-        isDraggingOut.current = false;
-      }
-    })();
-  }, [sessionId, transport]);
+      })();
+    },
+    [sessionId, transport],
+  );
 
   // ─── Upload (dialog) ─────────────────────────────────────────────────────
 
@@ -585,66 +643,81 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
 
   // ─── Delete ──────────────────────────────────────────────────────────────
 
-  const handleDelete = useCallback(async (entriesToDelete: ExplorerEntry[]) => {
-    try {
-      for (const entry of entriesToDelete) {
-        await explorerInvoke(transport, "delete", sessionId, {
-          path: entry.id,
-          isDir: entry.entryType === "Directory",
-        });
+  const handleDelete = useCallback(
+    async (entriesToDelete: ExplorerEntry[]) => {
+      try {
+        for (const entry of entriesToDelete) {
+          await explorerInvoke(transport, "delete", sessionId, {
+            path: entry.id,
+            isDir: entry.entryType === "Directory",
+          });
+        }
+      } catch {
+        // Partial deletes may occur
       }
-    } catch {
-      // Partial deletes may occur
-    }
-    if (session) void loadDirectory(session.currentPath);
-  }, [sessionId, transport, session, loadDirectory]);
+      if (session) void loadDirectory(session.currentPath);
+    },
+    [sessionId, transport, session, loadDirectory],
+  );
 
   // ─── Rename ──────────────────────────────────────────────────────────────
 
-  const handleRename = useCallback(async (entry: ExplorerEntry, newName: string) => {
-    const parentPath = entry.id.substring(0, entry.id.lastIndexOf("/")) || "/";
-    const newPath = `${parentPath}/${newName}`;
-    try {
-      await explorerInvoke(transport, "rename", sessionId, { oldPath: entry.id, newPath });
-      if (session) void loadDirectory(session.currentPath);
-    } catch (err) {
-      console.error("Rename failed:", err);
-    }
-  }, [sessionId, transport, session, loadDirectory]);
+  const handleRename = useCallback(
+    async (entry: ExplorerEntry, newName: string) => {
+      const parentPath = entry.id.substring(0, entry.id.lastIndexOf("/")) || "/";
+      const newPath = `${parentPath}/${newName}`;
+      try {
+        await explorerInvoke(transport, "rename", sessionId, { oldPath: entry.id, newPath });
+        if (session) void loadDirectory(session.currentPath);
+      } catch (err) {
+        console.error("Rename failed:", err);
+      }
+    },
+    [sessionId, transport, session, loadDirectory],
+  );
 
   // ─── Change permissions (chmod) ─────────────────────────────────────────────
 
-  const handleApplyPermissions = useCallback(async (entry: ExplorerEntry, mode: number, recursive: boolean) => {
-    let result: ChmodResult | undefined;
-    if (recursive && entry.entryType === "Directory") {
-      result = await explorerInvoke<ChmodResult>(transport, "chmod_recursive", sessionId, { path: entry.id, mode });
-    } else {
-      await explorerInvoke(transport, "chmod", sessionId, { path: entry.id, mode });
-    }
-    // The chmod has already succeeded here. Refresh the listing best-effort: a
-    // reload failure (e.g. a dropped connection) must NOT propagate as a chmod
-    // error, or the user would be told it failed and retry an applied change.
-    const refreshPath = session?.currentPath;
-    if (refreshPath !== undefined) {
-      try {
-        await loadDirectory(refreshPath);
-      } catch (err) {
-        console.error("Directory refresh after chmod failed:", err);
+  const handleApplyPermissions = useCallback(
+    async (entry: ExplorerEntry, mode: number, recursive: boolean) => {
+      let result: ChmodResult | undefined;
+      if (recursive && entry.entryType === "Directory") {
+        result = await explorerInvoke<ChmodResult>(transport, "chmod_recursive", sessionId, {
+          path: entry.id,
+          mode,
+        });
+      } else {
+        await explorerInvoke(transport, "chmod", sessionId, { path: entry.id, mode });
       }
-    }
-    return result;
-  }, [sessionId, transport, session, loadDirectory]);
+      // The chmod has already succeeded here. Refresh the listing best-effort: a
+      // reload failure (e.g. a dropped connection) must NOT propagate as a chmod
+      // error, or the user would be told it failed and retry an applied change.
+      const refreshPath = session?.currentPath;
+      if (refreshPath !== undefined) {
+        try {
+          await loadDirectory(refreshPath);
+        } catch (err) {
+          console.error("Directory refresh after chmod failed:", err);
+        }
+      }
+      return result;
+    },
+    [sessionId, transport, session, loadDirectory],
+  );
 
   // ─── Edit in external editor ───────────────────────────────────────────────
 
-  const handleEditInEditor = useCallback((entry: ExplorerEntry, editor?: EditorConfig) => {
-    void openInEditorWithProgress(`${sessionId}\0${entry.id}`, entry.name, () =>
-      explorerInvoke(transport, "edit_external", sessionId, {
-        remotePath: entry.id,
-        editor: editor ?? null,
-      }),
-    );
-  }, [sessionId, transport]);
+  const handleEditInEditor = useCallback(
+    (entry: ExplorerEntry, editor?: EditorConfig) => {
+      void openInEditorWithProgress(`${sessionId}\0${entry.id}`, entry.name, () =>
+        explorerInvoke(transport, "edit_external", sessionId, {
+          remotePath: entry.id,
+          editor: editor ?? null,
+        }),
+      );
+    },
+    [sessionId, transport],
+  );
 
   // ─── Paste / Move / Copy ─────────────────────────────────────────────────
 
@@ -673,29 +746,41 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
     }
   }, [sessionId, transport, session, loadDirectory, setError]);
 
-  const handleMoveEntries = useCallback(async (sourceIds: string[], targetDir: string) => {
-    setBusy(true);
-    try {
-      await explorerInvoke(transport, "move_entries", sessionId, { sourcePaths: sourceIds, targetDir });
-      if (session) await loadDirectory(session.currentPath);
-    } catch (err) {
-      setError(sessionId, err instanceof Error ? err.message : "Move failed");
-    } finally {
-      setBusy(false);
-    }
-  }, [sessionId, transport, session, loadDirectory, setError]);
+  const handleMoveEntries = useCallback(
+    async (sourceIds: string[], targetDir: string) => {
+      setBusy(true);
+      try {
+        await explorerInvoke(transport, "move_entries", sessionId, {
+          sourcePaths: sourceIds,
+          targetDir,
+        });
+        if (session) await loadDirectory(session.currentPath);
+      } catch (err) {
+        setError(sessionId, err instanceof Error ? err.message : "Move failed");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [sessionId, transport, session, loadDirectory, setError],
+  );
 
-  const handleCopyEntries = useCallback(async (sourceIds: string[], targetDir: string) => {
-    setBusy(true);
-    try {
-      await explorerInvoke(transport, "copy_entries", sessionId, { sourcePaths: sourceIds, targetDir });
-      if (session) await loadDirectory(session.currentPath);
-    } catch (err) {
-      setError(sessionId, err instanceof Error ? err.message : "Copy failed");
-    } finally {
-      setBusy(false);
-    }
-  }, [sessionId, transport, session, loadDirectory, setError]);
+  const handleCopyEntries = useCallback(
+    async (sourceIds: string[], targetDir: string) => {
+      setBusy(true);
+      try {
+        await explorerInvoke(transport, "copy_entries", sessionId, {
+          sourcePaths: sourceIds,
+          targetDir,
+        });
+        if (session) await loadDirectory(session.currentPath);
+      } catch (err) {
+        setError(sessionId, err instanceof Error ? err.message : "Copy failed");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [sessionId, transport, session, loadDirectory, setError],
+  );
 
   // ─── Clipboard adapter ───────────────────────────────────────────────────
   // SftpClipboard uses SftpEntry with `path`, ExplorerClipboard uses ExplorerEntry with `id`.
@@ -709,34 +794,37 @@ export function ExplorerView({ sessionId, transport = "sftp", isActive = true }:
       }
     : null;
 
-  const handleSetClipboard = useCallback((clip: ExplorerClipboard | null) => {
-    if (!clip) {
-      setClipboard(null);
-      return;
-    }
-    // Convert ExplorerEntry back to SftpEntry shape for the sftp store
-    const sftpEntries = clip.entries.map((e) => {
-      // Find the original sftp entry
-      const original = session?.entries.find((se) => se.path === e.id);
-      if (original) return original;
-      // Fallback: reconstruct minimal SftpEntry
-      return {
-        name: e.name,
-        path: e.id,
-        entry_type: e.entryType as "File" | "Directory" | "Symlink" | "Other",
-        size: e.size,
-        permissions: e.permissions ?? 0,
-        permissions_display: e.permissionsDisplay ?? "",
-        modified: e.modified,
-        is_symlink: e.isSymlink,
-      };
-    });
-    setClipboard({
-      entries: sftpEntries,
-      operation: clip.operation,
-      sourceSessionId: clip.sourceSessionId,
-    });
-  }, [setClipboard, session]);
+  const handleSetClipboard = useCallback(
+    (clip: ExplorerClipboard | null) => {
+      if (!clip) {
+        setClipboard(null);
+        return;
+      }
+      // Convert ExplorerEntry back to SftpEntry shape for the sftp store
+      const sftpEntries = clip.entries.map((e) => {
+        // Find the original sftp entry
+        const original = session?.entries.find((se) => se.path === e.id);
+        if (original) return original;
+        // Fallback: reconstruct minimal SftpEntry
+        return {
+          name: e.name,
+          path: e.id,
+          entry_type: e.entryType as "File" | "Directory" | "Symlink" | "Other",
+          size: e.size,
+          permissions: e.permissions ?? 0,
+          permissions_display: e.permissionsDisplay ?? "",
+          modified: e.modified,
+          is_symlink: e.isSymlink,
+        };
+      });
+      setClipboard({
+        entries: sftpEntries,
+        operation: clip.operation,
+        sourceSessionId: clip.sourceSessionId,
+      });
+    },
+    [setClipboard, session],
+  );
 
   // ─── Breadcrumb segments ──────────────────────────────────────────────────
 

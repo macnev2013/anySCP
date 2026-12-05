@@ -23,7 +23,9 @@ const group: HostGroup = {
 describe("GroupDeleteDialog", () => {
   it("confirms with deleteHosts=true only when the cascade box is checked", () => {
     const onConfirm = vi.fn();
-    render(<GroupDeleteDialog group={group} hostCount={2} onConfirm={onConfirm} onCancel={vi.fn()} />);
+    render(
+      <GroupDeleteDialog group={group} hostCount={2} onConfirm={onConfirm} onCancel={vi.fn()} />,
+    );
 
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /delete group & hosts/i }));
@@ -33,7 +35,9 @@ describe("GroupDeleteDialog", () => {
 
   it("confirms with deleteHosts=false when the box is left unchecked (hosts kept)", () => {
     const onConfirm = vi.fn();
-    render(<GroupDeleteDialog group={group} hostCount={2} onConfirm={onConfirm} onCancel={vi.fn()} />);
+    render(
+      <GroupDeleteDialog group={group} hostCount={2} onConfirm={onConfirm} onCancel={vi.fn()} />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /^delete group$/i }));
 

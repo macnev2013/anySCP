@@ -20,7 +20,9 @@ export function UpdateDialog() {
     try {
       const { openUrl } = await import("@tauri-apps/plugin-opener");
       await openUrl(`${REPO_URL}/releases/tag/v${version}`);
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   };
 
   return (
@@ -39,7 +41,6 @@ export function UpdateDialog() {
           <button type="button" onClick={dismiss} className={BTN_SECONDARY}>
             Later
           </button>
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
           <button autoFocus type="button" onClick={() => void install()} className={BTN_PRIMARY}>
             Install
           </button>

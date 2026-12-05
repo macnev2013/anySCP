@@ -5,7 +5,8 @@ import { useS3Store } from "./s3-store";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export type PageId = "hosts" | "snippets" | "port-forwarding" | "history" | "settings" | "transfers";
+export type PageId =
+  "hosts" | "snippets" | "port-forwarding" | "history" | "settings" | "transfers";
 
 export type UnifiedTab =
   | { type: "terminal"; id: string; label: string }
@@ -69,9 +70,7 @@ export const useTabStore = create<TabState>((set, get) => ({
       if (activeTabId === id) {
         // Activate the previous tab, or the next, or hosts fallback
         const oldIdx = state.tabOrder.indexOf(id);
-        activeTabId =
-          tabOrder[Math.min(oldIdx, tabOrder.length - 1)] ??
-          pageTabId("hosts");
+        activeTabId = tabOrder[Math.min(oldIdx, tabOrder.length - 1)] ?? pageTabId("hosts");
 
         // Ensure hosts tab exists as fallback
         if (!tabs.has(activeTabId)) {

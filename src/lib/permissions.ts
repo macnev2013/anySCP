@@ -94,9 +94,15 @@ export function octalToString(octal: number): string {
 /** Render a 9-bit octal value as an `rwxr-xr-x` display string. */
 export function octalToPermissionsString(octal: number): string {
   const flags: Array<[number, string]> = [
-    [0o400, "r"], [0o200, "w"], [0o100, "x"],
-    [0o040, "r"], [0o020, "w"], [0o010, "x"],
-    [0o004, "r"], [0o002, "w"], [0o001, "x"],
+    [0o400, "r"],
+    [0o200, "w"],
+    [0o100, "x"],
+    [0o040, "r"],
+    [0o020, "w"],
+    [0o010, "x"],
+    [0o004, "r"],
+    [0o002, "w"],
+    [0o001, "x"],
   ];
   return flags.map(([bit, ch]) => ((octal & bit) !== 0 ? ch : "-")).join("");
 }

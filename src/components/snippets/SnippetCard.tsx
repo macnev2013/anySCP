@@ -62,7 +62,10 @@ export function SnippetCard({ snippet, onEdit, onDelete, onDuplicate }: SnippetC
   };
 
   const tags = snippet.tags
-    ? snippet.tags.split(",").map((t) => t.trim()).filter(Boolean)
+    ? snippet.tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
     : [];
 
   const contextItems = [

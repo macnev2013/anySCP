@@ -8,7 +8,11 @@ export type PasteButton = "none" | "right" | "middle";
 export type DoubleClickAction = "download" | "open";
 
 /** Full custom accent colour in oklch components (lightness, chroma, hue). */
-export interface AccentCustom { l: number; c: number; h: number }
+export interface AccentCustom {
+  l: number;
+  c: number;
+  h: number;
+}
 
 /**
  * A configured external editor. `args` is a command template where `{path}` is
@@ -180,7 +184,9 @@ function persist(key: string, value: string) {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("save_setting", { key, value });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   })();
 }
 
@@ -191,7 +197,14 @@ function persistEditors(editors: EditorConfig[], defaultEditorId: string | null)
 
 /** Editors that make the best out-of-the-box default, most-preferred first.
  *  Names must match the backend registry display names (see editors/mod.rs). */
-const PREFERRED_DEFAULT_EDITORS = ["VS Code", "VSCodium", "Cursor", "Windsurf", "Sublime Text", "Zed"];
+const PREFERRED_DEFAULT_EDITORS = [
+  "VS Code",
+  "VSCodium",
+  "Cursor",
+  "Windsurf",
+  "Sublime Text",
+  "Zed",
+];
 
 /** Old → new display names for editors renamed in the backend registry, applied
  *  to already-saved configs on load so existing users see the canonical name. */
@@ -315,36 +328,42 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("sftp_set_concurrency", { maxConcurrent: clamped });
-      } catch { /* best-effort */ }
+      } catch {
+        /* best-effort */
+      }
     })();
   },
 
-  addEditor: (editor) => set((s) => {
-    const next = [...s.editors, { ...editor, id: crypto.randomUUID() }];
-    // The first editor added becomes the default automatically.
-    const defaultEditorId = s.defaultEditorId ?? next[next.length - 1].id;
-    persistEditors(next, defaultEditorId);
-    return { editors: next, defaultEditorId };
-  }),
+  addEditor: (editor) =>
+    set((s) => {
+      const next = [...s.editors, { ...editor, id: crypto.randomUUID() }];
+      // The first editor added becomes the default automatically.
+      const defaultEditorId = s.defaultEditorId ?? next[next.length - 1].id;
+      persistEditors(next, defaultEditorId);
+      return { editors: next, defaultEditorId };
+    }),
 
-  updateEditor: (id, patch) => set((s) => {
-    const next = s.editors.map((e) => (e.id === id ? { ...e, ...patch } : e));
-    persistEditors(next, s.defaultEditorId);
-    return { editors: next };
-  }),
+  updateEditor: (id, patch) =>
+    set((s) => {
+      const next = s.editors.map((e) => (e.id === id ? { ...e, ...patch } : e));
+      persistEditors(next, s.defaultEditorId);
+      return { editors: next };
+    }),
 
-  removeEditor: (id) => set((s) => {
-    const next = s.editors.filter((e) => e.id !== id);
-    // If the default was removed, fall back to the first remaining editor.
-    const defaultEditorId = s.defaultEditorId === id ? (next[0]?.id ?? null) : s.defaultEditorId;
-    persistEditors(next, defaultEditorId);
-    return { editors: next, defaultEditorId };
-  }),
+  removeEditor: (id) =>
+    set((s) => {
+      const next = s.editors.filter((e) => e.id !== id);
+      // If the default was removed, fall back to the first remaining editor.
+      const defaultEditorId = s.defaultEditorId === id ? (next[0]?.id ?? null) : s.defaultEditorId;
+      persistEditors(next, defaultEditorId);
+      return { editors: next, defaultEditorId };
+    }),
 
-  setDefaultEditor: (id) => set((s) => {
-    persistEditors(s.editors, id);
-    return { defaultEditorId: id };
-  }),
+  setDefaultEditor: (id) =>
+    set((s) => {
+      persistEditors(s.editors, id);
+      return { defaultEditorId: id };
+    }),
 
   loadSettings: async () => {
     try {
@@ -355,48 +374,92 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       let editorsSeeded = false;
       for (const [key, value] of pairs) {
         switch (key) {
-          case "app_theme": updates.themeMode = value === "light" ? "light" : DEFAULTS.themeMode; break;
-          case "app_accent_hue": updates.accentHue = Number(value) || DEFAULTS.accentHue; break;
+          case "app_theme":
+            updates.themeMode = value === "light" ? "light" : DEFAULTS.themeMode;
+            break;
+          case "app_accent_hue":
+            updates.accentHue = Number(value) || DEFAULTS.accentHue;
+            break;
           case "app_accent_custom": {
             const parts = value.trim().split(/\s+/).map(Number);
-            updates.accentCustom = parts.length === 3 && parts.every((n) => !Number.isNaN(n))
-              ? { l: parts[0], c: parts[1], h: parts[2] }
-              : null;
+            updates.accentCustom =
+              parts.length === 3 && parts.every((n) => !Number.isNaN(n))
+                ? { l: parts[0], c: parts[1], h: parts[2] }
+                : null;
             break;
           }
-          case "terminal_font_size": updates.terminalFontSize = Number(value) || DEFAULTS.terminalFontSize; break;
-          case "terminal_font_family": updates.terminalFontFamily = value || DEFAULTS.terminalFontFamily; break;
-          case "terminal_cursor_style": updates.terminalCursorStyle = (value as CursorStyle) || DEFAULTS.terminalCursorStyle; break;
-          case "terminal_cursor_blink": updates.terminalCursorBlink = value !== "false"; break;
-          case "terminal_line_height": updates.terminalLineHeight = Number(value) || DEFAULTS.terminalLineHeight; break;
-          case "terminal_scrollback": updates.terminalScrollback = Number(value) || DEFAULTS.terminalScrollback; break;
-          case "terminal_copy_on_select": updates.terminalCopyOnSelect = value === "true"; break;
-          case "terminal_paste_button": updates.terminalPasteButton = value === "right" || value === "middle" ? value : DEFAULTS.terminalPasteButton; break;
-          case "explorer_double_click_action": updates.explorerDoubleClickAction = value === "open" ? "open" : "download"; break;
-          case "transfer_concurrency": updates.transferConcurrency = Number(value) || DEFAULTS.transferConcurrency; break;
-          case "app_interface_font": updates.interfaceFont = value || DEFAULTS.interfaceFont; break;
-          case "app_interface_mono_font": updates.interfaceMonoFont = value || DEFAULTS.interfaceMonoFont; break;
-          case "app_auto_update": updates.autoUpdate = value !== "false"; break;
-          case "app_skipped_update": updates.skippedUpdateVersion = value || null; break;
+          case "terminal_font_size":
+            updates.terminalFontSize = Number(value) || DEFAULTS.terminalFontSize;
+            break;
+          case "terminal_font_family":
+            updates.terminalFontFamily = value || DEFAULTS.terminalFontFamily;
+            break;
+          case "terminal_cursor_style":
+            updates.terminalCursorStyle = (value as CursorStyle) || DEFAULTS.terminalCursorStyle;
+            break;
+          case "terminal_cursor_blink":
+            updates.terminalCursorBlink = value !== "false";
+            break;
+          case "terminal_line_height":
+            updates.terminalLineHeight = Number(value) || DEFAULTS.terminalLineHeight;
+            break;
+          case "terminal_scrollback":
+            updates.terminalScrollback = Number(value) || DEFAULTS.terminalScrollback;
+            break;
+          case "terminal_copy_on_select":
+            updates.terminalCopyOnSelect = value === "true";
+            break;
+          case "terminal_paste_button":
+            updates.terminalPasteButton =
+              value === "right" || value === "middle" ? value : DEFAULTS.terminalPasteButton;
+            break;
+          case "explorer_double_click_action":
+            updates.explorerDoubleClickAction = value === "open" ? "open" : "download";
+            break;
+          case "transfer_concurrency":
+            updates.transferConcurrency = Number(value) || DEFAULTS.transferConcurrency;
+            break;
+          case "app_interface_font":
+            updates.interfaceFont = value || DEFAULTS.interfaceFont;
+            break;
+          case "app_interface_mono_font":
+            updates.interfaceMonoFont = value || DEFAULTS.interfaceMonoFont;
+            break;
+          case "app_auto_update":
+            updates.autoUpdate = value !== "false";
+            break;
+          case "app_skipped_update":
+            updates.skippedUpdateVersion = value || null;
+            break;
           case "editors_config": {
             try {
-              const parsed = JSON.parse(value) as { editors?: EditorConfig[]; defaultEditorId?: string | null };
+              const parsed = JSON.parse(value) as {
+                editors?: EditorConfig[];
+                defaultEditorId?: string | null;
+              };
               const defaultEditorId = parsed.defaultEditorId ?? null;
               if (Array.isArray(parsed.editors)) {
                 let renamed = false;
                 const migrated = parsed.editors.map((e) => {
                   const next = RENAMED_EDITORS[e.name];
-                  if (next && next !== e.name) { renamed = true; return { ...e, name: next }; }
+                  if (next && next !== e.name) {
+                    renamed = true;
+                    return { ...e, name: next };
+                  }
                   return e;
                 });
                 updates.editors = migrated;
                 if (renamed) persistEditors(migrated, defaultEditorId); // keep the rename
               }
               updates.defaultEditorId = defaultEditorId;
-            } catch { /* ignore malformed config */ }
+            } catch {
+              /* ignore malformed config */
+            }
             break;
           }
-          case "editors_seeded": editorsSeeded = value === "true"; break;
+          case "editors_seeded":
+            editorsSeeded = value === "true";
+            break;
         }
       }
 
@@ -411,7 +474,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
           persist("editors_seeded", "true");
         } else {
           try {
-            const detected = await invoke<{ name: string; execPath: string; args: string }[]>("detect_editors");
+            const detected =
+              await invoke<{ name: string; execPath: string; args: string }[]>("detect_editors");
             if (detected.length > 0) {
               const editors: EditorConfig[] = detected.map((d) => ({
                 id: crypto.randomUUID(),
@@ -426,7 +490,9 @@ export const useSettingsStore = create<SettingsState>((set) => ({
               persist("editors_seeded", "true");
             }
             // Nothing detected → leave unseeded so we retry on the next launch.
-          } catch { /* detection unavailable — leave unseeded to retry next launch */ }
+          } catch {
+            /* detection unavailable — leave unseeded to retry next launch */
+          }
         }
       }
 

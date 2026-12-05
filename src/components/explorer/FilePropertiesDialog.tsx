@@ -154,9 +154,7 @@ export function FilePropertiesDialog({
       // close as for a normal apply.
       if (result && result.errors.length > 0) {
         const appliedPart = result.applied > 0 ? ` to ${result.applied} item(s)` : "";
-        setError(
-          `Applied${appliedPart}, ${result.errors.length} error(s). ${result.errors[0]}`,
-        );
+        setError(`Applied${appliedPart}, ${result.errors.length} error(s). ${result.errors[0]}`);
       } else {
         onClose();
       }
@@ -171,7 +169,17 @@ export function FilePropertiesDialog({
     } finally {
       setApplying(false);
     }
-  }, [onApplyPermissions, canApply, applying, recursive, isDir, entry, octal, specialBits, onClose]);
+  }, [
+    onApplyPermissions,
+    canApply,
+    applying,
+    recursive,
+    isDir,
+    entry,
+    octal,
+    specialBits,
+    onClose,
+  ]);
 
   // ─── Escape to close ──────────────────────────────────────────────────────
 
@@ -185,8 +193,7 @@ export function FilePropertiesDialog({
 
   const copyPath = () => void navigator.clipboard.writeText(entry.id);
 
-  const modified =
-    entry.modified !== null ? new Date(entry.modified * 1000).toLocaleString() : "—";
+  const modified = entry.modified !== null ? new Date(entry.modified * 1000).toLocaleString() : "—";
   const location = locationOf(entry.id);
 
   const labelClass = "text-[length:var(--text-xs)] text-text-muted w-[76px] shrink-0";
@@ -207,11 +214,26 @@ export function FilePropertiesDialog({
         {/* Header */}
         <div className="flex items-center gap-2 px-4 pt-4 pb-3 border-b border-border">
           {isDir ? (
-            <Folder size={16} strokeWidth={1.8} className="text-accent shrink-0" aria-hidden="true" />
+            <Folder
+              size={16}
+              strokeWidth={1.8}
+              className="text-accent shrink-0"
+              aria-hidden="true"
+            />
           ) : entry.isSymlink ? (
-            <LinkIcon size={16} strokeWidth={1.8} className="text-accent shrink-0" aria-hidden="true" />
+            <LinkIcon
+              size={16}
+              strokeWidth={1.8}
+              className="text-accent shrink-0"
+              aria-hidden="true"
+            />
           ) : (
-            <FileText size={16} strokeWidth={1.6} className="text-text-muted shrink-0" aria-hidden="true" />
+            <FileText
+              size={16}
+              strokeWidth={1.6}
+              className="text-text-muted shrink-0"
+              aria-hidden="true"
+            />
           )}
           <h2
             className="text-[length:var(--text-sm)] font-semibold text-text-primary truncate flex-1"
@@ -247,14 +269,20 @@ export function FilePropertiesDialog({
 
           <div className="flex items-baseline gap-3 py-1">
             <span className={labelClass}>Location</span>
-            <span className={`${valueClass} font-mono text-[length:var(--text-2xs)]`} title={location}>
+            <span
+              className={`${valueClass} font-mono text-[length:var(--text-2xs)]`}
+              title={location}
+            >
               {location}
             </span>
           </div>
 
           <div className="flex items-baseline gap-3 py-1">
             <span className={labelClass}>Path</span>
-            <span className={`${valueClass} font-mono text-[length:var(--text-2xs)]`} title={entry.id}>
+            <span
+              className={`${valueClass} font-mono text-[length:var(--text-2xs)]`}
+              title={entry.id}
+            >
               {entry.id}
             </span>
             <button
@@ -288,7 +316,9 @@ export function FilePropertiesDialog({
                 Permissions
               </span>
               {entry.isSymlink && (
-                <span className="text-[length:var(--text-2xs)] text-text-muted">read-only (symlink)</span>
+                <span className="text-[length:var(--text-2xs)] text-text-muted">
+                  read-only (symlink)
+                </span>
               )}
             </div>
 
@@ -349,9 +379,7 @@ export function FilePropertiesDialog({
                 className="mt-2 text-[length:var(--text-2xs)] text-text-muted"
               >
                 Special bits set ({specialBitsLabel}); not editable here and{" "}
-                {recursive && isDir
-                  ? "dropped on a recursive apply."
-                  : "preserved on apply."}
+                {recursive && isDir ? "dropped on a recursive apply." : "preserved on apply."}
               </p>
             )}
 
@@ -402,7 +430,9 @@ export function FilePropertiesDialog({
               disabled={!canApply || applying}
               className="flex items-center gap-1.5 px-4 py-2 text-[length:var(--text-sm)] font-medium text-white bg-accent hover:opacity-90 rounded-lg transition-opacity duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {applying && <Loader2 size={14} strokeWidth={2} className="animate-spin" aria-hidden="true" />}
+              {applying && (
+                <Loader2 size={14} strokeWidth={2} className="animate-spin" aria-hidden="true" />
+              )}
               Apply
             </button>
           )}

@@ -7,56 +7,56 @@
 /* --- Font Faces (self-hosted) --- */
 
 @font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-Regular.woff2') format('woff2');
+  font-family: "Geist";
+  src: url("/fonts/Geist-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-Medium.woff2') format('woff2');
+  font-family: "Geist";
+  src: url("/fonts/Geist-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-SemiBold.woff2') format('woff2');
+  font-family: "Geist";
+  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: url('/fonts/JetBrainsMono-SemiBold.woff2') format('woff2');
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'JetBrainsMono Nerd Font';
-  src: url('/fonts/JetBrainsMonoNerdFont-Regular.woff2') format('woff2');
+  font-family: "JetBrainsMono Nerd Font";
+  src: url("/fonts/JetBrainsMonoNerdFont-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -67,43 +67,43 @@
 @theme {
   /* Background layers (darkest → lightest)
      ~0.045 lightness steps so each layer reads as a distinct surface. */
-  --color-bg-base:      oklch(0.145 0.015 264);
-  --color-bg-surface:   oklch(0.190 0.015 264);
-  --color-bg-overlay:   oklch(0.230 0.015 264);
-  --color-bg-subtle:    oklch(0.270 0.015 264);
-  --color-bg-muted:     oklch(0.320 0.012 264);
+  --color-bg-base: oklch(0.145 0.015 264);
+  --color-bg-surface: oklch(0.19 0.015 264);
+  --color-bg-overlay: oklch(0.23 0.015 264);
+  --color-bg-subtle: oklch(0.27 0.015 264);
+  --color-bg-muted: oklch(0.32 0.012 264);
 
   /* Text hierarchy — secondary/muted lifted to clear WCAG AA (4.5:1) */
-  --color-text-primary:   oklch(0.945 0.010 264);
-  --color-text-secondary: oklch(0.720 0.015 264);
-  --color-text-muted:     oklch(0.595 0.015 264);
-  --color-text-inverse:   oklch(0.145 0.015 264);
+  --color-text-primary: oklch(0.945 0.01 264);
+  --color-text-secondary: oklch(0.72 0.015 264);
+  --color-text-muted: oklch(0.595 0.015 264);
+  --color-text-inverse: oklch(0.145 0.015 264);
 
   /* Accent — hue is runtime-configurable via --accent-hue (see settings) */
-  --color-accent:       oklch(0.700 0.150 var(--accent-hue, 250));
-  --color-accent-hover: oklch(0.650 0.150 var(--accent-hue, 250));
-  --color-accent-muted: oklch(0.700 0.150 var(--accent-hue, 250) / 0.15);
+  --color-accent: oklch(0.7 0.15 var(--accent-hue, 250));
+  --color-accent-hover: oklch(0.65 0.15 var(--accent-hue, 250));
+  --color-accent-muted: oklch(0.7 0.15 var(--accent-hue, 250) / 0.15);
 
   /* Status */
-  --color-status-connected:    oklch(0.720 0.180 155);
-  --color-status-connecting:   oklch(0.750 0.160 80);
-  --color-status-error:        oklch(0.650 0.200 25);
-  --color-status-disconnected: oklch(0.560 0.015 264);
+  --color-status-connected: oklch(0.72 0.18 155);
+  --color-status-connecting: oklch(0.75 0.16 80);
+  --color-status-error: oklch(0.65 0.2 25);
+  --color-status-disconnected: oklch(0.56 0.015 264);
 
   /* Semantic — border lifted ~0.13 above surfaces so edges are visible */
-  --color-border:       oklch(0.320 0.012 264);
-  --color-border-focus: oklch(0.700 0.150 var(--accent-hue, 250));
-  --color-ring:         oklch(0.700 0.150 var(--accent-hue, 250) / 0.40);
+  --color-border: oklch(0.32 0.012 264);
+  --color-border-focus: oklch(0.7 0.15 var(--accent-hue, 250));
+  --color-ring: oklch(0.7 0.15 var(--accent-hue, 250) / 0.4);
 
   /* Typography */
-  --font-sans: 'Geist', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
 
   /* Layout constants */
-  --sidebar-width:     256px;
+  --sidebar-width: 256px;
   --sidebar-collapsed: 0px;
-  --tabbar-height:     44px;
-  --statusbar-height:  26px;
+  --tabbar-height: 44px;
+  --statusbar-height: 26px;
 
   /* Custom scrollbar width — kept as a token so layouts that reserve the
      scrollbar gutter (e.g. a header aligned to a scrollable table) stay in
@@ -111,20 +111,20 @@
   --scrollbar-size: 6px;
 
   /* Elevation */
-  --shadow-sm:  0 1px 2px oklch(0 0 0 / 0.3);
-  --shadow-md:  0 2px 8px oklch(0 0 0 / 0.3), 0 1px 2px oklch(0 0 0 / 0.2);
-  --shadow-lg:  0 8px 24px oklch(0 0 0 / 0.4), 0 2px 8px oklch(0 0 0 / 0.2);
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-md: 0 2px 8px oklch(0 0 0 / 0.3), 0 1px 2px oklch(0 0 0 / 0.2);
+  --shadow-lg: 0 8px 24px oklch(0 0 0 / 0.4), 0 2px 8px oklch(0 0 0 / 0.2);
 
   /* Typography — size scale (bumped ~8% for legibility) */
   --text-2xs: 11px;
-  --text-xs:  12px;
-  --text-sm:  14px;
+  --text-xs: 12px;
+  --text-sm: 14px;
   --text-base: 15px;
-  --text-lg:  17px;
+  --text-lg: 17px;
 
   /* Motion */
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-expo-in:  cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-expo-in: cubic-bezier(0.7, 0, 0.84, 0);
   --duration-fast: 100ms;
   --duration-base: 200ms;
   --duration-slow: 350ms;
@@ -138,38 +138,40 @@
   color-scheme: light;
 
   /* Soft grey light theme: airy surfaces without turning the app stark white. */
-  --color-bg-base:      oklch(0.905 0.006 255);
-  --color-bg-surface:   oklch(0.955 0.004 255);
-  --color-bg-overlay:   oklch(0.985 0.003 255);
-  --color-bg-subtle:    oklch(0.930 0.005 255);
-  --color-bg-muted:     oklch(0.855 0.008 255);
+  --color-bg-base: oklch(0.905 0.006 255);
+  --color-bg-surface: oklch(0.955 0.004 255);
+  --color-bg-overlay: oklch(0.985 0.003 255);
+  --color-bg-subtle: oklch(0.93 0.005 255);
+  --color-bg-muted: oklch(0.855 0.008 255);
 
-  --color-text-primary:   oklch(0.235 0.018 260);
-  --color-text-secondary: oklch(0.410 0.018 260);
-  --color-text-muted:     oklch(0.555 0.016 260);
-  --color-text-inverse:   oklch(0.985 0.003 255);
+  --color-text-primary: oklch(0.235 0.018 260);
+  --color-text-secondary: oklch(0.41 0.018 260);
+  --color-text-muted: oklch(0.555 0.016 260);
+  --color-text-inverse: oklch(0.985 0.003 255);
 
-  --color-accent:       oklch(0.575 0.170 var(--accent-hue, 250));
-  --color-accent-hover: oklch(0.520 0.170 var(--accent-hue, 250));
-  --color-accent-muted: oklch(0.575 0.170 var(--accent-hue, 250) / 0.14);
+  --color-accent: oklch(0.575 0.17 var(--accent-hue, 250));
+  --color-accent-hover: oklch(0.52 0.17 var(--accent-hue, 250));
+  --color-accent-muted: oklch(0.575 0.17 var(--accent-hue, 250) / 0.14);
 
-  --color-status-connected:    oklch(0.575 0.145 155);
-  --color-status-connecting:   oklch(0.640 0.130 80);
-  --color-status-error:        oklch(0.575 0.190 25);
-  --color-status-disconnected: oklch(0.580 0.012 260);
+  --color-status-connected: oklch(0.575 0.145 155);
+  --color-status-connecting: oklch(0.64 0.13 80);
+  --color-status-error: oklch(0.575 0.19 25);
+  --color-status-disconnected: oklch(0.58 0.012 260);
 
-  --color-border:       oklch(0.785 0.010 255);
-  --color-border-focus: oklch(0.575 0.170 var(--accent-hue, 250));
-  --color-ring:         oklch(0.575 0.170 var(--accent-hue, 250) / 0.28);
+  --color-border: oklch(0.785 0.01 255);
+  --color-border-focus: oklch(0.575 0.17 var(--accent-hue, 250));
+  --color-ring: oklch(0.575 0.17 var(--accent-hue, 250) / 0.28);
 
-  --shadow-sm:  0 1px 2px oklch(0.290 0.020 260 / 0.08);
-  --shadow-md:  0 2px 10px oklch(0.290 0.020 260 / 0.10), 0 1px 2px oklch(0.290 0.020 260 / 0.06);
-  --shadow-lg:  0 14px 32px oklch(0.290 0.020 260 / 0.14), 0 3px 10px oklch(0.290 0.020 260 / 0.08);
+  --shadow-sm: 0 1px 2px oklch(0.29 0.02 260 / 0.08);
+  --shadow-md: 0 2px 10px oklch(0.29 0.02 260 / 0.1), 0 1px 2px oklch(0.29 0.02 260 / 0.06);
+  --shadow-lg: 0 14px 32px oklch(0.29 0.02 260 / 0.14), 0 3px 10px oklch(0.29 0.02 260 / 0.08);
 }
 
 /* --- Base Resets --- */
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   margin: 0;
   padding: 0;
@@ -181,8 +183,9 @@ html, body, #root {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color var(--duration-base) var(--ease-expo-out),
-              color var(--duration-base) var(--ease-expo-out);
+  transition:
+    background-color var(--duration-base) var(--ease-expo-out),
+    color var(--duration-base) var(--ease-expo-out);
 }
 
 /* Prevent text selection on UI chrome (not terminal) */
@@ -192,7 +195,10 @@ html, body, #root {
 }
 
 /* Re-enable selection for inputs and terminal */
-input, textarea, [contenteditable="true"], .xterm {
+input,
+textarea,
+[contenteditable="true"],
+.xterm {
   -webkit-user-select: text;
   user-select: text;
 }
@@ -200,25 +206,41 @@ input, textarea, [contenteditable="true"], .xterm {
 /* Keyframe animations */
 
 @keyframes shimmer {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes pulseSubtle {
-  0%, 100% { opacity: 0.5; }
-  50%      { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @keyframes indeterminate {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
 }
-
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {

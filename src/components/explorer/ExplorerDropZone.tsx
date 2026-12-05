@@ -8,7 +8,7 @@ interface ExplorerDropZoneProps {
 }
 
 export function ExplorerDropZone({ path, intoFolder = false }: ExplorerDropZoneProps) {
-  const folderName = intoFolder ? path.split("/").filter(Boolean).pop() ?? path : null;
+  const folderName = intoFolder ? (path.split("/").filter(Boolean).pop() ?? path) : null;
   return (
     <div
       className={[
@@ -22,12 +22,7 @@ export function ExplorerDropZone({ path, intoFolder = false }: ExplorerDropZoneP
       aria-label="Drop files to upload"
     >
       <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-accent/10">
-        <Upload
-          size={26}
-          strokeWidth={1.8}
-          className="text-accent"
-          aria-hidden="true"
-        />
+        <Upload size={26} strokeWidth={1.8} className="text-accent" aria-hidden="true" />
       </div>
       <div className="flex flex-col items-center gap-1">
         <p className="text-[length:var(--text-sm)] font-semibold text-accent">

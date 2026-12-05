@@ -19,7 +19,7 @@ export function SnippetPalette() {
   const { snippets, loadSnippets } = useSnippetsStore();
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const sessions = useSessionStore((s) => s.sessions);
-  const session = activeSessionId ? sessions.get(activeSessionId) ?? null : null;
+  const session = activeSessionId ? (sessions.get(activeSessionId) ?? null) : null;
 
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -73,30 +73,32 @@ export function SnippetPalette() {
 
   // ─── Variable helpers ─────────────────────────────────────────────────────
 
-  const enterVariablePhase = useCallback((snippet: Snippet) => {
-    const vars = extractVariables(snippet.command);
-    const userVars = vars.filter((n) => !BUILTIN_NAMES.includes(n));
+  const enterVariablePhase = useCallback(
+    (snippet: Snippet) => {
+      const vars = extractVariables(snippet.command);
+      const userVars = vars.filter((n) => !BUILTIN_NAMES.includes(n));
 
-    if (userVars.length === 0) {
-      // No user variables — execute immediately
-      void executeSnippet(snippet, {});
-      return;
-    }
+      if (userVars.length === 0) {
+        // No user variables — execute immediately
+        void executeSnippet(snippet, {});
+        return;
+      }
 
-    const meta = parseVariables(snippet.variables);
-    const initial = Object.fromEntries(
-      userVars.map((name) => {
-        const m = meta.find((v) => v.name === name);
-        return [name, m?.default_value ?? ""];
-      }),
-    );
+      const meta = parseVariables(snippet.variables);
+      const initial = Object.fromEntries(
+        userVars.map((name) => {
+          const m = meta.find((v) => v.name === name);
+          return [name, m?.default_value ?? ""];
+        }),
+      );
 
-    setActiveSnippet(snippet);
-    setVarValues(initial);
-    setPhase("variables");
-    requestAnimationFrame(() => firstVarRef.current?.focus());
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSessionId]);
+      setActiveSnippet(snippet);
+      setVarValues(initial);
+      setPhase("variables");
+      requestAnimationFrame(() => firstVarRef.current?.focus());
+    },
+    [activeSessionId],
+  );
 
   const executeSnippet = async (snippet: Snippet, values: Record<string, string>) => {
     if (!activeSessionId) return;
@@ -109,7 +111,9 @@ export function SnippetPalette() {
         snippetId: snippet.id,
       });
       await loadSnippets(null);
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
     toggle();
   };
 
@@ -198,7 +202,9 @@ export function SnippetPalette() {
                 placeholder="Search snippets..."
                 className="flex-1 bg-transparent text-[length:var(--text-sm)] text-text-primary placeholder:text-text-muted outline-none"
               />
-              <kbd className="text-[11px] text-text-muted bg-bg-muted px-1.5 py-0.5 rounded font-mono">esc</kbd>
+              <kbd className="text-[11px] text-text-muted bg-bg-muted px-1.5 py-0.5 rounded font-mono">
+                esc
+              </kbd>
             </div>
 
             {/* List */}
@@ -224,13 +230,17 @@ export function SnippetPalette() {
                     <Play
                       size={12}
                       strokeWidth={2.5}
-                      className={i === selectedIndex ? "text-accent shrink-0" : "text-text-muted shrink-0"}
+                      className={
+                        i === selectedIndex ? "text-accent shrink-0" : "text-text-muted shrink-0"
+                      }
                     />
                     <div className="flex-1 min-w-0">
-                      <p className={[
-                        "text-[length:var(--text-sm)] truncate leading-tight",
-                        i === selectedIndex ? "text-accent font-medium" : "text-text-primary",
-                      ].join(" ")}>
+                      <p
+                        className={[
+                          "text-[length:var(--text-sm)] truncate leading-tight",
+                          i === selectedIndex ? "text-accent font-medium" : "text-text-primary",
+                        ].join(" ")}
+                      >
                         {snippet.name}
                       </p>
                       <p className="text-[11px] font-mono text-text-muted truncate mt-0.5 leading-tight">
@@ -238,7 +248,11 @@ export function SnippetPalette() {
                       </p>
                     </div>
                     {snippet.is_dangerous && (
-                      <AlertTriangle size={13} strokeWidth={2} className="text-status-error shrink-0" />
+                      <AlertTriangle
+                        size={13}
+                        strokeWidth={2}
+                        className="text-status-error shrink-0"
+                      />
                     )}
                   </button>
                 ))
@@ -248,9 +262,15 @@ export function SnippetPalette() {
             {/* Footer hint */}
             {filtered.length > 0 && (
               <div className="flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-muted">
-                <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">↑↓</kbd> navigate</span>
-                <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">↵</kbd> execute</span>
-                <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">esc</kbd> close</span>
+                <span>
+                  <kbd className="font-mono bg-bg-muted px-1 py-px rounded">↑↓</kbd> navigate
+                </span>
+                <span>
+                  <kbd className="font-mono bg-bg-muted px-1 py-px rounded">↵</kbd> execute
+                </span>
+                <span>
+                  <kbd className="font-mono bg-bg-muted px-1 py-px rounded">esc</kbd> close
+                </span>
               </div>
             )}
           </>
@@ -273,7 +293,9 @@ export function SnippetPalette() {
                 </p>
               </div>
               {activeSnippet.is_dangerous && (
-                <span title="Dangerous command"><AlertTriangle size={14} strokeWidth={2} className="text-status-error shrink-0" /></span>
+                <span title="Dangerous command">
+                  <AlertTriangle size={14} strokeWidth={2} className="text-status-error shrink-0" />
+                </span>
               )}
               <button
                 type="submit"
@@ -304,12 +326,14 @@ export function SnippetPalette() {
                 const options = meta?.options ?? null;
                 const required = meta?.required ?? false;
 
-                const inputCls = "w-full h-9 rounded-lg bg-bg-base border border-border px-3 text-[length:var(--text-sm)] text-text-primary placeholder:text-text-muted font-mono outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 transition-[border-color,box-shadow] duration-[var(--duration-fast)]";
+                const inputCls =
+                  "w-full h-9 rounded-lg bg-bg-base border border-border px-3 text-[length:var(--text-sm)] text-text-primary placeholder:text-text-muted font-mono outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 transition-[border-color,box-shadow] duration-[var(--duration-fast)]";
 
                 return (
                   <div key={name}>
                     <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                      {label}{required && <span className="text-status-error ml-0.5">*</span>}
+                      {label}
+                      {required && <span className="text-status-error ml-0.5">*</span>}
                     </label>
                     {options && options.length > 0 ? (
                       <CustomSelect
@@ -324,11 +348,19 @@ export function SnippetPalette() {
                       />
                     ) : (
                       <input
-                        ref={isFirst ? (el) => { firstVarRef.current = el; } : undefined}
+                        ref={
+                          isFirst
+                            ? (el) => {
+                                firstVarRef.current = el;
+                              }
+                            : undefined
+                        }
                         data-testid={`snippet-palette-var-${name}`}
                         type="text"
                         value={varValues[name] ?? ""}
-                        onChange={(e) => setVarValues((prev) => ({ ...prev, [name]: e.target.value }))}
+                        onChange={(e) =>
+                          setVarValues((prev) => ({ ...prev, [name]: e.target.value }))
+                        }
                         placeholder={placeholder}
                         className={inputCls}
                       />
@@ -340,9 +372,15 @@ export function SnippetPalette() {
 
             {/* Footer */}
             <div className="flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-muted">
-              <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">tab</kbd> next field</span>
-              <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">↵</kbd> run</span>
-              <span><kbd className="font-mono bg-bg-muted px-1 py-px rounded">esc</kbd> back</span>
+              <span>
+                <kbd className="font-mono bg-bg-muted px-1 py-px rounded">tab</kbd> next field
+              </span>
+              <span>
+                <kbd className="font-mono bg-bg-muted px-1 py-px rounded">↵</kbd> run
+              </span>
+              <span>
+                <kbd className="font-mono bg-bg-muted px-1 py-px rounded">esc</kbd> back
+              </span>
             </div>
           </form>
         ) : null}

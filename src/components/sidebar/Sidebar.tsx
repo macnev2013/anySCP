@@ -1,5 +1,14 @@
 import { useRef, useCallback, useState } from "react";
-import { Monitor, Braces, Settings, ArrowUpDown, Plug, History, ChevronsLeft, ChevronsRight } from "lucide-react";
+import {
+  Monitor,
+  Braces,
+  Settings,
+  ArrowUpDown,
+  Plug,
+  History,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
 import { useUiStore } from "../../stores/ui-store";
 import { useTabStore, type PageId } from "../../stores/tab-store";
 import { useTransferStore } from "../../stores/transfer-store";
@@ -17,10 +26,10 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "hosts",            icon: Monitor,        label: "Hosts",     page: "hosts" },
-  { id: "snippets",         icon: Braces,         label: "Snippets",  page: "snippets" },
-  { id: "port-forwarding",  icon: Plug,           label: "Tunnels",   page: "port-forwarding" },
-  { id: "history",          icon: History,        label: "History",   page: "history" },
+  { id: "hosts", icon: Monitor, label: "Hosts", page: "hosts" },
+  { id: "snippets", icon: Braces, label: "Snippets", page: "snippets" },
+  { id: "port-forwarding", icon: Plug, label: "Tunnels", page: "port-forwarding" },
+  { id: "history", icon: History, label: "History", page: "history" },
 ];
 
 // ─── Pill button ─────────────────────────────────────────────────────────────
@@ -75,27 +84,27 @@ function PillButton({
 
         {/* Label — expanded only */}
         {expanded && (
-          <span className="text-[length:var(--text-sm)] font-medium truncate">
-            {label}
-          </span>
+          <span className="text-[length:var(--text-sm)] font-medium truncate">{label}</span>
         )}
 
         {/* Badge */}
-        {badge !== undefined && badge > 0 && (
-          expanded ? (
-            <span className={[
-              "ml-auto flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full",
-              "text-[length:var(--text-2xs)] font-bold tabular-nums leading-none",
-              "bg-accent/15 text-accent",
-            ].join(" ")}>
+        {badge !== undefined &&
+          badge > 0 &&
+          (expanded ? (
+            <span
+              className={[
+                "ml-auto flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full",
+                "text-[length:var(--text-2xs)] font-bold tabular-nums leading-none",
+                "bg-accent/15 text-accent",
+              ].join(" ")}
+            >
               {badge}
             </span>
           ) : (
             <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[15px] h-[15px] px-0.5 rounded-full bg-accent text-[9px] font-bold text-text-inverse leading-none">
               {badge}
             </span>
-          )
-        )}
+          ))}
       </button>
 
       {/* Tooltip — collapsed only */}
@@ -123,7 +132,7 @@ export function Sidebar() {
   const expanded = useUiStore((s) => s.sidebarExpanded);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
 
-  const activeTab = useTabStore((s) => s.activeTabId ? s.tabs.get(s.activeTabId) : null);
+  const activeTab = useTabStore((s) => (s.activeTabId ? s.tabs.get(s.activeTabId) : null));
   const openPageTab = useTabStore((s) => s.openPageTab);
   const activateRecent = useTabStore((s) => s.activateRecentTabOfType);
 

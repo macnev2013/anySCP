@@ -33,7 +33,9 @@ export function useTransfers(): TransfersModel {
   const clearFinished = useTransferStore((s) => s.clearFinished);
 
   const { list, activeCount, queuedCount, finishedCount } = useMemo(() => {
-    let active = 0, queued = 0, finished = 0;
+    let active = 0,
+      queued = 0,
+      finished = 0;
     const items: TransferEvent[] = [];
     for (const t of transfers.values()) {
       items.push(t);
@@ -55,25 +57,33 @@ export function useTransfers(): TransfersModel {
     return "sftp";
   }, []);
 
-  const onCancel = useCallback((id: string) => {
-    void (async () => {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke(`${protocolOf(id)}_cancel_transfer`, { transferId: id });
-      } catch {
-        removeTransfer(id);
-      }
-    })();
-  }, [removeTransfer, protocolOf]);
+  const onCancel = useCallback(
+    (id: string) => {
+      void (async () => {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke(`${protocolOf(id)}_cancel_transfer`, { transferId: id });
+        } catch {
+          removeTransfer(id);
+        }
+      })();
+    },
+    [removeTransfer, protocolOf],
+  );
 
-  const onRetry = useCallback((id: string) => {
-    void (async () => {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke(`${protocolOf(id)}_retry_transfer`, { transferId: id });
-      } catch { /* best-effort */ }
-    })();
-  }, [protocolOf]);
+  const onRetry = useCallback(
+    (id: string) => {
+      void (async () => {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke(`${protocolOf(id)}_retry_transfer`, { transferId: id });
+        } catch {
+          /* best-effort */
+        }
+      })();
+    },
+    [protocolOf],
+  );
 
   const onDismiss = useCallback((id: string) => removeTransfer(id), [removeTransfer]);
 
@@ -85,9 +95,20 @@ export function useTransfers(): TransfersModel {
         await invoke("sftp_clear_finished_transfers");
         await invoke("scp_clear_finished_transfers");
         await invoke("s3_clear_finished_transfers");
-      } catch { /* best-effort */ }
+      } catch {
+        /* best-effort */
+      }
     })();
   }, [clearFinished]);
 
-  return { list, activeCount, queuedCount, finishedCount, onCancel, onRetry, onDismiss, onClearFinished };
+  return {
+    list,
+    activeCount,
+    queuedCount,
+    finishedCount,
+    onCancel,
+    onRetry,
+    onDismiss,
+    onClearFinished,
+  };
 }

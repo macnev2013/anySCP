@@ -19,8 +19,16 @@ export function S3Page() {
   const [editingConnection, setEditingConnection] = useState<S3Connection | null>(null);
   const [query, setQuery] = useState("");
   const [savedConnections, setSavedConnections] = useState<S3Connection[]>([]);
-  const [contextMenu, setContextMenu] = useState<{ session: S3Session; x: number; y: number } | null>(null);
-  const [savedContextMenu, setSavedContextMenu] = useState<{ conn: S3Connection; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    session: S3Session;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [savedContextMenu, setSavedContextMenu] = useState<{
+    conn: S3Connection;
+    x: number;
+    y: number;
+  } | null>(null);
   const [deletingSavedConn, setDeletingSavedConn] = useState<S3Connection | null>(null);
 
   // Load saved connections on mount
@@ -33,7 +41,9 @@ export function S3Page() {
       const { invoke } = await import("@tauri-apps/api/core");
       const conns = await invoke<S3Connection[]>("s3_list_connections");
       setSavedConnections(conns);
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   };
 
   const handleReconnect = async (conn: S3Connection) => {
@@ -59,7 +69,9 @@ export function S3Page() {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("s3_delete_connection", { id: conn.id });
       setSavedConnections((prev) => prev.filter((c) => c.id !== conn.id));
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   };
 
   const activeSession = activeS3SessionId ? sessions.get(activeS3SessionId) : null;
@@ -71,9 +83,11 @@ export function S3Page() {
 
   const sessionList = Array.from(sessions.values());
   const filtered = query.trim()
-    ? sessionList.filter((s) =>
-        s.label.toLowerCase().includes(query.trim().toLowerCase()) ||
-        (s.currentBucket?.toLowerCase().includes(query.trim().toLowerCase()) ?? false))
+    ? sessionList.filter(
+        (s) =>
+          s.label.toLowerCase().includes(query.trim().toLowerCase()) ||
+          (s.currentBucket?.toLowerCase().includes(query.trim().toLowerCase()) ?? false),
+      )
     : sessionList;
 
   const handleContextMenu = (e: React.MouseEvent, session: S3Session) => {
@@ -89,23 +103,29 @@ export function S3Page() {
         icon: FolderOpen,
         onClick: () => setActiveS3Session(session.sessionId),
       },
-      ...(conn ? [{
-        label: "Duplicate",
-        icon: Copy,
-        separator: true as const,
-        onClick: () => void handleDuplicate(conn),
-      }] : []),
+      ...(conn
+        ? [
+            {
+              label: "Duplicate",
+              icon: Copy,
+              separator: true as const,
+              onClick: () => void handleDuplicate(conn),
+            },
+          ]
+        : []),
       {
         label: "Disconnect",
         icon: Trash2,
-        separator: !conn ? true as const : undefined,
+        separator: !conn ? (true as const) : undefined,
         danger: true as const,
         onClick: () => {
           void (async () => {
             try {
               const { invoke } = await import("@tauri-apps/api/core");
               await invoke("s3_disconnect", { s3SessionId: session.sessionId });
-            } catch { /* best-effort */ }
+            } catch {
+              /* best-effort */
+            }
             closeSession(session.sessionId);
           })();
         },
@@ -117,12 +137,14 @@ export function S3Page() {
     <>
       <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
         <div className="max-w-4xl w-full mx-auto px-8 py-8 flex flex-col gap-8">
-
           {/* Page title */}
           <div>
-            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">Cloud Storage</h1>
+            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">
+              Cloud Storage
+            </h1>
             <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
-              Browse and manage files in S3 buckets and S3-compatible storage services like MinIO, R2, and Wasabi
+              Browse and manage files in S3 buckets and S3-compatible storage services like MinIO,
+              R2, and Wasabi
             </p>
           </div>
 
@@ -138,7 +160,9 @@ export function S3Page() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setQuery("");
+              }}
               placeholder="Search connections..."
               aria-label="Search S3 connections"
               className={[
@@ -176,7 +200,10 @@ export function S3Page() {
               <div className="grid grid-cols-3 gap-2.5">
                 {savedConnections
                   .filter((c) => !sessions.has(c.id))
-                  .filter((c) => !query.trim() || c.label.toLowerCase().includes(query.trim().toLowerCase()))
+                  .filter(
+                    (c) =>
+                      !query.trim() || c.label.toLowerCase().includes(query.trim().toLowerCase()),
+                  )
                   .map((conn) => (
                     <S3ConnectionCard
                       key={conn.id}
@@ -228,12 +255,16 @@ export function S3Page() {
                               {session.label}
                             </p>
                             {conn?.environment && (
-                              <span className={[
-                                "inline-flex items-center px-1.5 py-px rounded text-[9px] font-semibold tracking-wide leading-none shrink-0 uppercase",
-                                conn.environment === "production" ? "bg-status-error/15 text-status-error" :
-                                conn.environment === "staging" ? "bg-status-connecting/15 text-status-connecting" :
-                                "bg-accent/15 text-accent",
-                              ].join(" ")}>
+                              <span
+                                className={[
+                                  "inline-flex items-center px-1.5 py-px rounded text-[9px] font-semibold tracking-wide leading-none shrink-0 uppercase",
+                                  conn.environment === "production"
+                                    ? "bg-status-error/15 text-status-error"
+                                    : conn.environment === "staging"
+                                      ? "bg-status-connecting/15 text-status-connecting"
+                                      : "bg-accent/15 text-accent",
+                                ].join(" ")}
+                              >
                                 {conn.environment}
                               </span>
                             )}
@@ -254,9 +285,7 @@ export function S3Page() {
             ) : (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <Cloud size={30} strokeWidth={1.2} className="text-text-muted/30" />
-                <p className="text-[length:var(--text-sm)] text-text-muted">
-                  No S3 connections
-                </p>
+                <p className="text-[length:var(--text-sm)] text-text-muted">No S3 connections</p>
                 <p className="text-[length:var(--text-xs)] text-text-muted/60 text-center max-w-xs">
                   Connect to Amazon S3, MinIO, Cloudflare R2, or any S3-compatible storage
                 </p>
@@ -309,14 +338,22 @@ export function S3Page() {
 
       {/* Connect dialog */}
       {showConnect && (
-        <S3ConnectDialog onClose={() => { setShowConnect(false); void loadSavedConnections(); }} />
+        <S3ConnectDialog
+          onClose={() => {
+            setShowConnect(false);
+            void loadSavedConnections();
+          }}
+        />
       )}
 
       {/* Edit dialog */}
       {editingConnection && (
         <S3ConnectDialog
           editConnection={editingConnection}
-          onClose={() => { setEditingConnection(null); void loadSavedConnections(); }}
+          onClose={() => {
+            setEditingConnection(null);
+            void loadSavedConnections();
+          }}
         />
       )}
 
@@ -377,18 +414,23 @@ function S3ConnectionCard({
               {conn.label}
             </p>
             {conn.environment && (
-              <span className={[
-                "inline-flex items-center px-1.5 py-px rounded text-[9px] font-semibold tracking-wide leading-none shrink-0 uppercase",
-                conn.environment === "production" ? "bg-status-error/15 text-status-error" :
-                conn.environment === "staging" ? "bg-status-connecting/15 text-status-connecting" :
-                "bg-accent/15 text-accent",
-              ].join(" ")}>
+              <span
+                className={[
+                  "inline-flex items-center px-1.5 py-px rounded text-[9px] font-semibold tracking-wide leading-none shrink-0 uppercase",
+                  conn.environment === "production"
+                    ? "bg-status-error/15 text-status-error"
+                    : conn.environment === "staging"
+                      ? "bg-status-connecting/15 text-status-connecting"
+                      : "bg-accent/15 text-accent",
+                ].join(" ")}
+              >
                 {conn.environment}
               </span>
             )}
           </div>
           <p className="text-[length:var(--text-2xs)] text-text-muted truncate">
-            {conn.provider} · {conn.region}{conn.bucket ? ` · ${conn.bucket}` : ""}
+            {conn.provider} · {conn.region}
+            {conn.bucket ? ` · ${conn.bucket}` : ""}
           </p>
         </div>
       </div>

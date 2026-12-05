@@ -62,16 +62,32 @@ function FullToast({
       role={isProgress ? "status" : "alert"}
       className="pointer-events-auto flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-bg-overlay border border-border shadow-[var(--shadow-lg)] animate-in fade-in-0 slide-in-from-bottom-2 duration-[var(--duration-fast)]"
     >
-      <Icon size={16} strokeWidth={2} aria-hidden="true" className={`shrink-0 mt-0.5 ${ACCENTS[t.kind]}`} />
+      <Icon
+        size={16}
+        strokeWidth={2}
+        aria-hidden="true"
+        className={`shrink-0 mt-0.5 ${ACCENTS[t.kind]}`}
+      />
       <p className="flex-1 min-w-0 text-[length:var(--text-sm)] text-text-primary break-words">
         {t.message}
       </p>
       {isProgress ? (
-        <button type="button" onClick={onMinimize} aria-label="Minimize" title="Minimize" className={ICON_BUTTON_CLASS}>
+        <button
+          type="button"
+          onClick={onMinimize}
+          aria-label="Minimize"
+          title="Minimize"
+          className={ICON_BUTTON_CLASS}
+        >
           <Minus size={14} strokeWidth={2} />
         </button>
       ) : (
-        <button type="button" onClick={onDismiss} aria-label="Dismiss" className={ICON_BUTTON_CLASS}>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className={ICON_BUTTON_CLASS}
+        >
           <X size={14} strokeWidth={2} />
         </button>
       )}
@@ -95,8 +111,16 @@ function MinimizedProgress({ toast: t, onRestore }: { toast: Toast; onRestore: (
       title="Show details"
       className="group pointer-events-auto self-end flex items-center rounded-full bg-bg-overlay border border-border shadow-[var(--shadow-lg)] p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring animate-in fade-in-0 duration-[var(--duration-fast)]"
     >
-      <Loader2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 text-accent animate-spin" />
-      <span role="status" className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 text-[length:var(--text-sm)] text-text-primary transition-[max-width,opacity,padding] duration-[var(--duration-fast)] group-hover:max-w-[19rem] group-hover:opacity-100 group-hover:pl-2 group-hover:pr-1 group-focus-visible:max-w-[19rem] group-focus-visible:opacity-100 group-focus-visible:pl-2 group-focus-visible:pr-1 truncate">
+      <Loader2
+        size={16}
+        strokeWidth={2}
+        aria-hidden="true"
+        className="shrink-0 text-accent animate-spin"
+      />
+      <span
+        role="status"
+        className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 text-[length:var(--text-sm)] text-text-primary transition-[max-width,opacity,padding] duration-[var(--duration-fast)] group-hover:max-w-[19rem] group-hover:opacity-100 group-hover:pl-2 group-hover:pr-1 group-focus-visible:max-w-[19rem] group-focus-visible:opacity-100 group-focus-visible:pl-2 group-focus-visible:pr-1 truncate"
+      >
         {t.message}
       </span>
     </button>

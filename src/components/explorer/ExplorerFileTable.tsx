@@ -1,11 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useCallback,
-} from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import {
   Folder,
   FileText,
@@ -36,10 +29,7 @@ import type {
 import { ContextMenu } from "../shared/ContextMenu";
 import type { ContextMenuItem } from "../shared/ContextMenu";
 import { formatBytes } from "../../utils/format";
-import {
-  useSettingsStore,
-  type EditorConfig,
-} from "../../stores/settings-store";
+import { useSettingsStore, type EditorConfig } from "../../stores/settings-store";
 import { isEditableInEditor } from "../../lib/file-types";
 import { FilePropertiesDialog } from "./FilePropertiesDialog";
 
@@ -50,10 +40,7 @@ interface ExplorerFileTableProps {
   entries: ExplorerEntry[];
   sortBy: "name" | "size" | "modified";
   sortAsc: boolean;
-  onSortChange: (
-    sortBy: "name" | "size" | "modified",
-    sortAsc: boolean,
-  ) => void;
+  onSortChange: (sortBy: "name" | "size" | "modified", sortAsc: boolean) => void;
   clipboard: ExplorerClipboard | null;
   onSetClipboard: (clipboard: ExplorerClipboard | null) => void;
   onNavigate: (path: string) => void;
@@ -125,23 +112,13 @@ function formatModified(unix: number | null): string {
 function EntryIcon({ entry }: { entry: ExplorerEntry }) {
   if (entry.isSymlink) {
     return (
-      <LinkIcon
-        size={16}
-        strokeWidth={1.8}
-        className="text-accent shrink-0"
-        aria-hidden="true"
-      />
+      <LinkIcon size={16} strokeWidth={1.8} className="text-accent shrink-0" aria-hidden="true" />
     );
   }
   switch (entry.entryType) {
     case "Directory":
       return (
-        <Folder
-          size={16}
-          strokeWidth={1.8}
-          className="text-accent shrink-0"
-          aria-hidden="true"
-        />
+        <Folder size={16} strokeWidth={1.8} className="text-accent shrink-0" aria-hidden="true" />
       );
     case "File":
       return (
@@ -154,12 +131,7 @@ function EntryIcon({ entry }: { entry: ExplorerEntry }) {
       );
     default:
       return (
-        <File
-          size={16}
-          strokeWidth={1.6}
-          className="text-text-muted shrink-0"
-          aria-hidden="true"
-        />
+        <File size={16} strokeWidth={1.6} className="text-text-muted shrink-0" aria-hidden="true" />
       );
   }
 }
@@ -242,12 +214,7 @@ function NewFolderRow({
   return (
     <div className="flex items-center gap-2 px-3 py-2 bg-accent/5">
       <span className="w-5 flex items-center justify-center shrink-0">
-        <Folder
-          size={16}
-          strokeWidth={1.8}
-          className="text-accent"
-          aria-hidden="true"
-        />
+        <Folder size={16} strokeWidth={1.8} className="text-accent" aria-hidden="true" />
       </span>
       <input
         ref={inputRef}
@@ -298,12 +265,7 @@ function NewFileRow({
   return (
     <div className="flex items-center gap-2 px-3 py-2 bg-accent/5">
       <span className="w-5 flex items-center justify-center shrink-0">
-        <FileText
-          size={16}
-          strokeWidth={1.6}
-          className="text-text-muted"
-          aria-hidden="true"
-        />
+        <FileText size={16} strokeWidth={1.6} className="text-text-muted" aria-hidden="true" />
       </span>
       <input
         ref={inputRef}
@@ -365,14 +327,10 @@ export function ExplorerFileTable({
   const caps = provider.capabilities;
   const editors = useSettingsStore((s) => s.editors);
   const defaultEditorId = useSettingsStore((s) => s.defaultEditorId);
-  const doubleClickAction = useSettingsStore(
-    (s) => s.explorerDoubleClickAction,
-  );
+  const doubleClickAction = useSettingsStore((s) => s.explorerDoubleClickAction);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<ExplorerEntry[] | null>(
-    null,
-  );
+  const [confirmDelete, setConfirmDelete] = useState<ExplorerEntry[] | null>(null);
   const [propsEntry, setPropsEntry] = useState<ExplorerEntry | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const lastClickedId = useRef<string | null>(null);
@@ -398,8 +356,7 @@ export function ExplorerFileTable({
 
   // Cut entry dimming
   const cutIds =
-    clipboard?.operation === "cut" &&
-    clipboard.sourceSessionId === provider.sessionId
+    clipboard?.operation === "cut" && clipboard.sourceSessionId === provider.sessionId
       ? new Set(clipboard.entries.map((e) => e.id))
       : null;
 
@@ -463,9 +420,7 @@ export function ExplorerFileTable({
     return () => {
       (
         window as unknown as {
-          __e2eExplorerStartRename?:
-            | ((n: string, newName?: string) => void)
-            | null;
+          __e2eExplorerStartRename?: ((n: string, newName?: string) => void) | null;
         }
       ).__e2eExplorerStartRename = null;
     };
@@ -585,9 +540,7 @@ export function ExplorerFileTable({
       if ((e.target as HTMLElement).closest("input")) return;
 
       const dragEntries =
-        selectedIds.has(entry.id) && selectedIds.size > 1
-          ? selectedEntries
-          : [entry];
+        selectedIds.has(entry.id) && selectedIds.size > 1 ? selectedEntries : [entry];
       const startX = e.clientX;
       const startY = e.clientY;
       let started = false;
@@ -596,21 +549,16 @@ export function ExplorerFileTable({
       // Resolve the directory row under a point to a valid drop target id, or
       // null (not a dir, or dropping onto self / into the dragged subtree).
       const folderTargetAt = (x: number, y: number): string | null => {
-        const row = (
-          document.elementFromPoint(x, y) as HTMLElement | null
-        )?.closest("[data-entry-row]") as HTMLElement | null;
+        const row = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest(
+          "[data-entry-row]",
+        ) as HTMLElement | null;
         if (!row || row.dataset.entryType !== "Directory") return null;
         const target = entries.find(
-          (en) =>
-            en.name === row.dataset.entryName && en.entryType === "Directory",
+          (en) => en.name === row.dataset.entryName && en.entryType === "Directory",
         );
         if (!target) return null;
         const ids = dragEntries.map((s) => s.id);
-        if (
-          ids.includes(target.id) ||
-          ids.some((p) => target.id.startsWith(p + "/"))
-        )
-          return null;
+        if (ids.includes(target.id) || ids.some((p) => target.id.startsWith(p + "/"))) return null;
         return target.id;
       };
 
@@ -723,8 +671,7 @@ export function ExplorerFileTable({
     // binaries (video, images, PDFs, archives, …) fall back to download rather
     // than dumping raw bytes into the editor. It also falls back when editing
     // isn't possible (no editor configured, or the provider can't edit).
-    const defaultEditor =
-      editors.find((e) => e.id === defaultEditorId) ?? editors[0];
+    const defaultEditor = editors.find((e) => e.id === defaultEditorId) ?? editors[0];
     if (
       doubleClickAction === "open" &&
       caps.canEditInEditor &&
@@ -738,10 +685,7 @@ export function ExplorerFileTable({
     }
   };
 
-  const handleContextMenu = (
-    e: React.MouseEvent,
-    entry: ExplorerEntry | null,
-  ) => {
+  const handleContextMenu = (e: React.MouseEvent, entry: ExplorerEntry | null) => {
     e.preventDefault();
     setContextMenu({ entry, x: e.clientX, y: e.clientY });
   };
@@ -758,9 +702,7 @@ export function ExplorerFileTable({
   // ─── Context menu items ───────────────────────────────────────────────────
 
   const canPaste =
-    caps.canCopyPaste &&
-    clipboard !== null &&
-    clipboard.sourceSessionId === provider.sessionId;
+    caps.canCopyPaste && clipboard !== null && clipboard.sourceSessionId === provider.sessionId;
 
   const buildMenuItems = (entry: ExplorerEntry | null): ContextMenuItem[] => {
     if (!entry) {
@@ -783,8 +725,7 @@ export function ExplorerFileTable({
           label: "New File",
           icon: File,
           onClick: () =>
-            onCreateFile?.("") ||
-            document.dispatchEvent(new CustomEvent("explorer:new-file")),
+            onCreateFile?.("") || document.dispatchEvent(new CustomEvent("explorer:new-file")),
         });
       }
       if (caps.canCreateFolder) {
@@ -792,8 +733,7 @@ export function ExplorerFileTable({
           label: "New Folder",
           icon: FolderPlus,
           onClick: () =>
-            onCreateFolder?.("") ||
-            document.dispatchEvent(new CustomEvent("explorer:new-folder")),
+            onCreateFolder?.("") || document.dispatchEvent(new CustomEvent("explorer:new-folder")),
         });
       }
       return items;
@@ -855,13 +795,8 @@ export function ExplorerFileTable({
 
     // Single item context menu. Only offered when at least one editor is
     // configured (auto-seeded on first run, or added in Settings → Editors).
-    if (
-      caps.canEditInEditor &&
-      entry.entryType !== "Directory" &&
-      editors.length > 0
-    ) {
-      const defaultEditor =
-        editors.find((e) => e.id === defaultEditorId) ?? editors[0];
+    if (caps.canEditInEditor && entry.entryType !== "Directory" && editors.length > 0) {
+      const defaultEditor = editors.find((e) => e.id === defaultEditorId) ?? editors[0];
       // Primary "Edit" uses the default editor.
       items.push({
         label: `Edit in ${defaultEditor.name}`,
@@ -1018,10 +953,7 @@ export function ExplorerFileTable({
       <div className="flex-1 overflow-y-auto">
         <div className="flex flex-col gap-1 p-2">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg animate-pulse"
-            >
+            <div key={i} className="flex items-center gap-3 px-3 py-2 rounded-lg animate-pulse">
               <div className="w-4 h-4 rounded bg-bg-subtle shrink-0" />
               <div
                 className="h-3 rounded bg-bg-subtle"
@@ -1054,9 +986,7 @@ export function ExplorerFileTable({
           data-testid="explorer-sort-name"
           className={`flex-1 text-left ${thClass("name")}`}
           onClick={() => handleSortClick("name")}
-          aria-sort={
-            sortBy === "name" ? (sortAsc ? "ascending" : "descending") : "none"
-          }
+          aria-sort={sortBy === "name" ? (sortAsc ? "ascending" : "descending") : "none"}
         >
           Name <SortArrow col="name" gap="ml-0.5" />
         </button>
@@ -1065,9 +995,7 @@ export function ExplorerFileTable({
           data-testid="explorer-sort-size"
           className={`w-20 text-right ${thClass("size")}`}
           onClick={() => handleSortClick("size")}
-          aria-sort={
-            sortBy === "size" ? (sortAsc ? "ascending" : "descending") : "none"
-          }
+          aria-sort={sortBy === "size" ? (sortAsc ? "ascending" : "descending") : "none"}
         >
           <SortArrow col="size" gap="mr-0.5" /> Size
         </button>
@@ -1076,25 +1004,14 @@ export function ExplorerFileTable({
           data-testid="explorer-sort-modified"
           className={`w-44 text-center ${thClass("modified")}`}
           onClick={() => handleSortClick("modified")}
-          aria-sort={
-            sortBy === "modified"
-              ? sortAsc
-                ? "ascending"
-                : "descending"
-              : "none"
-          }
+          aria-sort={sortBy === "modified" ? (sortAsc ? "ascending" : "descending") : "none"}
         >
-          <SortArrow col="modified" gap="mr-0.5" /> Modified{" "}
-          <SortArrow col={null} gap="ml-0.5" />
+          <SortArrow col="modified" gap="mr-0.5" /> Modified <SortArrow col={null} gap="ml-0.5" />
         </button>
 
         {/* Last column: Permissions for SFTP, Class for S3 */}
         <span className="w-24 text-[length:var(--text-xs)] font-semibold uppercase tracking-wide text-text-muted select-none">
-          {caps.hasPermissions
-            ? "Permissions"
-            : caps.hasStorageClass
-              ? "Class"
-              : ""}
+          {caps.hasPermissions ? "Permissions" : caps.hasStorageClass ? "Class" : ""}
         </span>
       </div>
 
@@ -1132,21 +1049,12 @@ export function ExplorerFileTable({
         {/* Rows */}
         {sortedEntries.length === 0 && !creatingFolder && !creatingFile ? (
           <div className="flex flex-col items-center justify-center flex-1 min-h-[200px] gap-3 py-12">
-            <Folder
-              size={30}
-              strokeWidth={1.2}
-              className="text-text-muted/30"
-              aria-hidden="true"
-            />
-            <p className="text-[length:var(--text-sm)] text-text-muted">
-              This folder is empty
-            </p>
+            <Folder size={30} strokeWidth={1.2} className="text-text-muted/30" aria-hidden="true" />
+            <p className="text-[length:var(--text-sm)] text-text-muted">This folder is empty</p>
             <div className="flex items-center gap-2">
               {caps.canCreateFile && (
                 <button
-                  onClick={() =>
-                    document.dispatchEvent(new CustomEvent("explorer:new-file"))
-                  }
+                  onClick={() => document.dispatchEvent(new CustomEvent("explorer:new-file"))}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[length:var(--text-xs)] font-medium text-text-muted hover:text-text-secondary hover:bg-bg-subtle transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <FilePlus size={13} strokeWidth={2} aria-hidden="true" />
@@ -1155,11 +1063,7 @@ export function ExplorerFileTable({
               )}
               {caps.canCreateFolder && (
                 <button
-                  onClick={() =>
-                    document.dispatchEvent(
-                      new CustomEvent("explorer:new-folder"),
-                    )
-                  }
+                  onClick={() => document.dispatchEvent(new CustomEvent("explorer:new-folder"))}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[length:var(--text-xs)] font-medium text-text-muted hover:text-text-secondary hover:bg-bg-subtle transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <FolderPlus size={13} strokeWidth={2} aria-hidden="true" />
@@ -1177,8 +1081,7 @@ export function ExplorerFileTable({
             aria-label="Directory contents"
             onContextMenu={(e) => {
               const target = e.target as Element;
-              if (!target.closest("[data-entry-row]"))
-                handleContextMenu(e, null);
+              if (!target.closest("[data-entry-row]")) handleContextMenu(e, null);
             }}
           >
             {sortedEntries.map((entry) => {
@@ -1195,25 +1098,18 @@ export function ExplorerFileTable({
                   onClick={(e) => handleRowClick(entry, e)}
                   onDoubleClick={() => handleDoubleClick(entry)}
                   onContextMenu={(e) => {
-                    if (!selectedIds.has(entry.id))
-                      setSelectedIds(new Set([entry.id]));
+                    if (!selectedIds.has(entry.id)) setSelectedIds(new Set([entry.id]));
                     handleContextMenu(e, entry);
                   }}
                   onKeyDown={(e) => {
                     const isInput = (e.target as Element).tagName === "INPUT";
                     if (e.key === "Enter" && !isInput) handleDoubleClick(entry);
-                    if (
-                      (e.key === "ArrowDown" || e.key === "ArrowUp") &&
-                      !isInput
-                    ) {
+                    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !isInput) {
                       e.preventDefault();
                       const ids = sortedIds;
                       const currentIdx = ids.indexOf(entry.id);
                       const direction = e.key === "ArrowDown" ? 1 : -1;
-                      const nextIdx = Math.min(
-                        Math.max(currentIdx + direction, 0),
-                        ids.length - 1,
-                      );
+                      const nextIdx = Math.min(Math.max(currentIdx + direction, 0), ids.length - 1);
                       if (nextIdx === currentIdx) return;
                       const nextId = ids[nextIdx];
 
@@ -1249,19 +1145,14 @@ export function ExplorerFileTable({
                       caps.canDelete &&
                       !isInput
                     ) {
-                      if (selectedIds.size > 0)
-                        setConfirmDelete(selectedEntries);
+                      if (selectedIds.size > 0) setConfirmDelete(selectedEntries);
                     }
                     if (!isInput && (e.metaKey || e.ctrlKey) && e.key === "a") {
                       e.preventDefault();
                       setSelectedIds(new Set(sortedEntries.map((en) => en.id)));
                     }
                     if (!isInput && caps.canCopyPaste) {
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        e.key === "c" &&
-                        selectedIds.size > 0
-                      ) {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "c" && selectedIds.size > 0) {
                         e.preventDefault();
                         onSetClipboard({
                           entries: selectedEntries,
@@ -1269,11 +1160,7 @@ export function ExplorerFileTable({
                           sourceSessionId: provider.sessionId,
                         });
                       }
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        e.key === "x" &&
-                        selectedIds.size > 0
-                      ) {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "x" && selectedIds.size > 0) {
                         e.preventDefault();
                         onSetClipboard({
                           entries: selectedEntries,
@@ -1281,11 +1168,7 @@ export function ExplorerFileTable({
                           sourceSessionId: provider.sessionId,
                         });
                       }
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        e.key === "v" &&
-                        canPaste
-                      ) {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "v" && canPaste) {
                         e.preventDefault();
                         onPaste?.();
                       }
@@ -1304,13 +1187,9 @@ export function ExplorerFileTable({
                     "transition-colors duration-[var(--duration-fast)]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                     "group",
-                    isSelected
-                      ? "bg-accent/10 text-text-primary"
-                      : "hover:bg-bg-subtle",
+                    isSelected ? "bg-accent/10 text-text-primary" : "hover:bg-bg-subtle",
                     cutIds?.has(entry.id) ? "opacity-40" : "",
-                    dragOverId === entry.id
-                      ? "ring-2 ring-accent bg-accent/10"
-                      : "",
+                    dragOverId === entry.id ? "ring-2 ring-accent bg-accent/10" : "",
                   ].join(" ")}
                 >
                   {/* Icon */}
@@ -1333,9 +1212,7 @@ export function ExplorerFileTable({
 
                   {/* Size */}
                   <span className="w-20 text-right text-[length:var(--text-xs)] text-text-muted shrink-0 font-mono tabular-nums whitespace-nowrap">
-                    {entry.entryType === "Directory"
-                      ? "—"
-                      : formatBytes(entry.size)}
+                    {entry.entryType === "Directory" ? "—" : formatBytes(entry.size)}
                   </span>
 
                   {/* Modified — centered so it doesn't crowd the right-aligned
@@ -1352,9 +1229,7 @@ export function ExplorerFileTable({
                   {/* Permissions / Storage Class */}
                   <span
                     data-entry-perms={
-                      caps.hasPermissions
-                        ? (entry.permissionsDisplay ?? "")
-                        : undefined
+                      caps.hasPermissions ? (entry.permissionsDisplay ?? "") : undefined
                     }
                     className="w-24 font-mono text-[length:var(--text-xs)] text-text-muted shrink-0 tracking-tight whitespace-nowrap"
                   >
@@ -1445,7 +1320,6 @@ function DeleteConfirmDialog({
       testId="explorer-delete-confirm"
       footer={
         <>
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
           <button
             autoFocus
             data-testid="explorer-delete-cancel"
@@ -1469,18 +1343,14 @@ function DeleteConfirmDialog({
       <p className="text-[length:var(--text-sm)] text-text-secondary">
         {isSingle ? (
           <>
-            <span className="font-mono text-text-primary">{entry.name}</span>{" "}
-            will be permanently deleted.
-            {entry.entryType === "Directory" && (
-              <> All contents inside will also be removed.</>
-            )}
+            <span className="font-mono text-text-primary">{entry.name}</span> will be permanently
+            deleted.
+            {entry.entryType === "Directory" && <> All contents inside will also be removed.</>}
           </>
         ) : (
           <>
             {count} items will be permanently deleted.
-            {hasDirs && (
-              <> Directories and all their contents will be removed.</>
-            )}
+            {hasDirs && <> Directories and all their contents will be removed.</>}
           </>
         )}
       </p>

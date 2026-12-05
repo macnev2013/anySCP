@@ -4,40 +4,40 @@ import { expect } from "chai";
 import { relaunchApp, resetApp } from "../helpers/reset.js";
 
 async function gotoSettings(): Promise<void> {
-    const nav = await $("[aria-label='Settings']");
-    await nav.waitForClickable({ timeout: 10_000 });
-    await nav.click();
-    // The settings page uses a sidebar; open the Terminal section to reach font size.
-    const terminalNav = await $("[data-testid='settings-nav-terminal']");
-    await terminalNav.waitForClickable({ timeout: 10_000 });
-    await terminalNav.click();
-    await (await $("[data-testid='s-fontsize']")).waitForDisplayed({ timeout: 10_000 });
+  const nav = await $("[aria-label='Settings']");
+  await nav.waitForClickable({ timeout: 10_000 });
+  await nav.click();
+  // The settings page uses a sidebar; open the Terminal section to reach font size.
+  const terminalNav = await $("[data-testid='settings-nav-terminal']");
+  await terminalNav.waitForClickable({ timeout: 10_000 });
+  await terminalNav.click();
+  await (await $("[data-testid='s-fontsize']")).waitForDisplayed({ timeout: 10_000 });
 }
 
 describe("settings persistence", () => {
-    beforeEach(async () => {
-        await resetApp();
-    });
+  beforeEach(async () => {
+    await resetApp();
+  });
 
-    it("font size persists across an app restart", async () => {
-        await gotoSettings();
+  it("font size persists across an app restart", async () => {
+    await gotoSettings();
 
-        // Font size is a range slider; set its value via the native setter so
-        // React's onChange fires (typing/keys don't work on type=range).
-        await (await $("[data-testid='s-fontsize']")).waitForDisplayed({ timeout: 10_000 });
-        await browser.execute((val) => {
-            const node = document.querySelector("[data-testid='s-fontsize']") as HTMLInputElement | null;
-            if (!node) return;
-            const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), "value")?.set;
-            setter?.call(node, val);
-            node.dispatchEvent(new Event("input", { bubbles: true }));
-            node.dispatchEvent(new Event("change", { bubbles: true }));
-        }, "18");
+    // Font size is a range slider; set its value via the native setter so
+    // React's onChange fires (typing/keys don't work on type=range).
+    await (await $("[data-testid='s-fontsize']")).waitForDisplayed({ timeout: 10_000 });
+    await browser.execute((val) => {
+      const node = document.querySelector("[data-testid='s-fontsize']") as HTMLInputElement | null;
+      if (!node) return;
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), "value")?.set;
+      setter?.call(node, val);
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+      node.dispatchEvent(new Event("change", { bubbles: true }));
+    }, "18");
 
-        await relaunchApp();
-        await gotoSettings();
+    await relaunchApp();
+    await gotoSettings();
 
-        const after = await $("[data-testid='s-fontsize']");
-        expect(await after.getValue()).to.equal("18");
-    });
+    const after = await $("[data-testid='s-fontsize']");
+    expect(await after.getValue()).to.equal("18");
+  });
 });

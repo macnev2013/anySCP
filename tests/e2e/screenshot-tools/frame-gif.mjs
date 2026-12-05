@@ -16,8 +16,8 @@ import { frameCapture, sampleBarColor } from "./frame.mjs";
 
 const [, , mp4, outGif, cropWArg, cropHArg, fpsArg] = process.argv;
 if (!mp4 || !outGif) {
-    console.error("usage: node frame-gif.mjs <in.mp4> <out.gif> [cropW] [cropH] [fps]");
-    process.exit(1);
+  console.error("usage: node frame-gif.mjs <in.mp4> <out.gif> [cropW] [cropH] [fps]");
+  process.exit(1);
 }
 const cropW = Number(cropWArg) || 1200;
 const cropH = Number(cropHArg) || 800;
@@ -33,32 +33,45 @@ await mkdir(rawDir, { recursive: true });
 await mkdir(frDir, { recursive: true });
 
 try {
-    // 1. Extract frames, cropped to the app window (drops the Xvfb black strip).
-    ff(["-i", mp4, "-vf", `fps=${fps},crop=${cropW}:${cropH}:0:0`, join(rawDir, "%04d.png")]);
+  // 1. Extract frames, cropped to the app window (drops the Xvfb black strip).
+  ff(["-i", mp4, "-vf", `fps=${fps},crop=${cropW}:${cropH}:0:0`, join(rawDir, "%04d.png")]);
 
-    const frames = (await readdir(rawDir)).filter((f) => f.endsWith(".png")).sort();
-    if (frames.length === 0) throw new Error("no frames extracted from " + mp4);
+  const frames = (await readdir(rawDir)).filter((f) => f.endsWith(".png")).sort();
+  if (frames.length === 0) throw new Error("no frames extracted from " + mp4);
 
-    // 2. Sample the titlebar colour once (identical across frames) and frame each.
-    const barColor = await sampleBarColor(join(rawDir, frames[0]), cropW);
-    for (const f of frames) {
-        const framed = await frameCapture(join(rawDir, f), { trim: false, barColor });
-        await writeFile(join(frDir, f), framed);
-    }
+  // 2. Sample the titlebar colour once (identical across frames) and frame each.
+  const barColor = await sampleBarColor(join(rawDir, frames[0]), cropW);
+  for (const f of frames) {
+    const framed = await frameCapture(join(rawDir, f), { trim: false, barColor });
+    await writeFile(join(frDir, f), framed);
+  }
 
-    // 3. Reassemble → palette-optimised gif.
-    const pal = join(dir, "pal.png");
-    const scale = `scale=${GIF_W}:-1:flags=lanczos`;
-    ff(["-framerate", String(fps), "-i", join(frDir, "%04d.png"), "-vf", `${scale},palettegen=stats_mode=diff`, pal]);
-    ff([
-        "-framerate", String(fps),
-        "-i", join(frDir, "%04d.png"),
-        "-i", pal,
-        "-lavfi", `${scale}[x];[x][1:v]paletteuse=dither=bayer`,
-        "-loop", "0",
-        outGif,
-    ]);
-    console.log(`gif: ${outGif} (${frames.length} frames @ ${fps}fps, ${GIF_W}px wide)`);
+  // 3. Reassemble → palette-optimised gif.
+  const pal = join(dir, "pal.png");
+  const scale = `scale=${GIF_W}:-1:flags=lanczos`;
+  ff([
+    "-framerate",
+    String(fps),
+    "-i",
+    join(frDir, "%04d.png"),
+    "-vf",
+    `${scale},palettegen=stats_mode=diff`,
+    pal,
+  ]);
+  ff([
+    "-framerate",
+    String(fps),
+    "-i",
+    join(frDir, "%04d.png"),
+    "-i",
+    pal,
+    "-lavfi",
+    `${scale}[x];[x][1:v]paletteuse=dither=bayer`,
+    "-loop",
+    "0",
+    outGif,
+  ]);
+  console.log(`gif: ${outGif} (${frames.length} frames @ ${fps}fps, ${GIF_W}px wide)`);
 } finally {
-    await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true });
 }

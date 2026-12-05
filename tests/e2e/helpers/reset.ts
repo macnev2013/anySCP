@@ -9,8 +9,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 const APP_DATA_DIR = join(
-    process.env.XDG_DATA_HOME ?? `${process.env.HOME}/.local/share`,
-    "com.macnev2013.anyscp",
+  process.env.XDG_DATA_HOME ?? `${process.env.HOME}/.local/share`,
+  "com.macnev2013.anyscp",
 );
 
 /**
@@ -18,12 +18,12 @@ const APP_DATA_DIR = join(
  * Call this in a `beforeEach` so tests get full isolation.
  */
 export async function resetApp(): Promise<void> {
-    // The app process is still alive here and keeps writing to the DB dir
-    // (SQLite WAL/journal), so a child file can reappear between rm's unlink
-    // pass and the final rmdir → ENOTEMPTY. maxRetries makes rm retry the
-    // rmdir with a linear backoff until the writes settle.
-    await rm(APP_DATA_DIR, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-    await browser.reloadSession();
+  // The app process is still alive here and keeps writing to the DB dir
+  // (SQLite WAL/journal), so a child file can reappear between rm's unlink
+  // pass and the final rmdir → ENOTEMPTY. maxRetries makes rm retry the
+  // rmdir with a linear backoff until the writes settle.
+  await rm(APP_DATA_DIR, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+  await browser.reloadSession();
 }
 
 /**
@@ -31,5 +31,5 @@ export async function resetApp(): Promise<void> {
  * across restarts.
  */
 export async function relaunchApp(): Promise<void> {
-    await browser.reloadSession();
+  await browser.reloadSession();
 }

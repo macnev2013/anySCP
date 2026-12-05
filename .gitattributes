@@ -1,0 +1,8 @@
+# Normalize to LF everywhere so formatters and hashes agree across OSes.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.gif binary
+*.jpg binary
+*.woff2 binary

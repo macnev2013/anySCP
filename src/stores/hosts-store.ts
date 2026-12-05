@@ -110,10 +110,9 @@ export const useHostsStore = create<HostsState>((set, get) => ({
   loadRecent: async () => {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      const recentConnections = await invoke<RecentConnection[]>(
-        "list_recent_connections",
-        { limit: 10 },
-      );
+      const recentConnections = await invoke<RecentConnection[]>("list_recent_connections", {
+        limit: 10,
+      });
       set({ recentConnections });
     } catch {
       // Non-fatal — recent connections are best-effort
@@ -125,10 +124,9 @@ export const useHostsStore = create<HostsState>((set, get) => ({
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("record_connection", { hostId });
       // Reload recent list after recording
-      const recentConnections = await invoke<RecentConnection[]>(
-        "list_recent_connections",
-        { limit: 10 },
-      );
+      const recentConnections = await invoke<RecentConnection[]>("list_recent_connections", {
+        limit: 10,
+      });
       set({ recentConnections });
     } catch {
       // Non-fatal

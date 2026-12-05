@@ -5,13 +5,15 @@ import { createSftpProvider } from "../../../providers/sftp-provider";
 import { createS3Provider } from "../../../providers/s3-provider";
 import type { FileSystemProvider } from "../../../types/explorer";
 
-function renderToolbar(over: {
-  provider?: FileSystemProvider;
-  currentPath?: string;
-  segments?: { label: string; path: string }[];
-  onNavigate?: (p: string) => void;
-  loading?: boolean;
-} = {}) {
+function renderToolbar(
+  over: {
+    provider?: FileSystemProvider;
+    currentPath?: string;
+    segments?: { label: string; path: string }[];
+    onNavigate?: (p: string) => void;
+    loading?: boolean;
+  } = {},
+) {
   const onNavigate = over.onNavigate ?? vi.fn();
   render(
     <ExplorerToolbar

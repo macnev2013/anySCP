@@ -79,9 +79,7 @@ describe("hosts-store reorderHosts", () => {
   it("reverts to the previous order and rethrows when persistence fails", async () => {
     invoke.mockRejectedValue(new Error("db locked"));
 
-    await expect(
-      useHostsStore.getState().reorderHosts([c, b, a]),
-    ).rejects.toThrow("db locked");
+    await expect(useHostsStore.getState().reorderHosts([c, b, a])).rejects.toThrow("db locked");
 
     // Order rolled back to the pre-drag state.
     expect(useHostsStore.getState().hosts).toEqual([a, b, c]);
@@ -147,9 +145,7 @@ describe("hosts-store duplicateHost", () => {
     let duplicated = false;
     invoke.mockImplementation((cmd: string) => {
       if (cmd === "list_hosts") {
-        return duplicated
-          ? Promise.reject(new Error("db locked"))
-          : Promise.resolve([a, b, c]);
+        return duplicated ? Promise.reject(new Error("db locked")) : Promise.resolve([a, b, c]);
       }
       if (cmd === "duplicate_host") {
         duplicated = true;

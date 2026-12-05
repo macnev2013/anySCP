@@ -1,5 +1,13 @@
 import { useEffect, useState, useRef, useCallback } from "react";
-import { Search, Clock, ChevronDown, Loader2, TerminalSquare, FolderOpen, Trash2 } from "lucide-react";
+import {
+  Search,
+  Clock,
+  ChevronDown,
+  Loader2,
+  TerminalSquare,
+  FolderOpen,
+  Trash2,
+} from "lucide-react";
 import { toast } from "../../stores/toast-store";
 import { CustomSelect } from "../shared/CustomSelect";
 import { useSftpStore } from "../../stores/sftp-store";
@@ -46,7 +54,6 @@ function relativeTime(iso: string): string {
 
 const PAGE_SIZE = 50;
 
-
 export function HistoryPage() {
   const hosts = useHostsStore((s) => s.hosts);
   const loadHosts = useHostsStore((s) => s.loadHosts);
@@ -57,7 +64,11 @@ export function HistoryPage() {
   const [mutating, setMutating] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const offsetRef = useRef(0);
-  const [contextMenu, setContextMenu] = useState<{ entry: ConnectionHistoryEntry; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    entry: ConnectionHistoryEntry;
+    x: number;
+    y: number;
+  } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const loadEntries = async (reset: boolean) => {
@@ -88,7 +99,7 @@ export function HistoryPage() {
   useEffect(() => {
     void loadEntries(true);
     void loadHosts();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hostFilter]);
 
   // Filter locally by search query
@@ -134,7 +145,9 @@ export function HistoryPage() {
   const handleExplorer = useCallback(async (entry: ConnectionHistoryEntry) => {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      const sessionId = await invoke<string>("connect_saved_host_no_pty", { hostId: entry.host_id });
+      const sessionId = await invoke<string>("connect_saved_host_no_pty", {
+        hostId: entry.host_id,
+      });
       const label = entry.host_label || `${entry.username}@${entry.host}`;
 
       // Prefer SFTP; fall back to SCP on the same connection when the SFTP
@@ -207,13 +220,15 @@ export function HistoryPage() {
     <>
       <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
         <div className="max-w-4xl w-full mx-auto px-8 py-8 flex flex-col gap-8">
-
           {/* Page title */}
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">History</h1>
+              <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">
+                History
+              </h1>
               <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
-                Audit log of all SSH connections — when you connected, to which host, and as which user
+                Audit log of all SSH connections — when you connected, to which host, and as which
+                user
               </p>
             </div>
             {entries.length > 0 && (
@@ -235,7 +250,9 @@ export function HistoryPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setQuery("");
+              }}
               placeholder="Search connections..."
               aria-label="Search connection history"
               className={[
@@ -276,7 +293,10 @@ export function HistoryPage() {
                   </h2>
                   <div className="rounded-lg bg-bg-surface border border-border/50 divide-y divide-border/30 overflow-hidden">
                     {group.entries.map((entry) => {
-                      const hasCustomLabel = entry.host_label && entry.host_label !== entry.host && entry.host_label !== `${entry.username}@${entry.host}`;
+                      const hasCustomLabel =
+                        entry.host_label &&
+                        entry.host_label !== entry.host &&
+                        entry.host_label !== `${entry.username}@${entry.host}`;
 
                       return (
                         <div
@@ -351,7 +371,11 @@ export function HistoryPage() {
             </div>
           ) : loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 size={22} strokeWidth={2} className="text-text-muted motion-safe:animate-spin" />
+              <Loader2
+                size={22}
+                strokeWidth={2}
+                className="text-text-muted motion-safe:animate-spin"
+              />
             </div>
           ) : entries.length > 0 && query.trim() ? (
             <p className="text-[length:var(--text-sm)] text-text-muted py-8 text-center">
@@ -360,9 +384,7 @@ export function HistoryPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
               <Clock size={30} strokeWidth={1.2} className="text-text-muted/30" />
-              <p className="text-[length:var(--text-sm)] text-text-muted">
-                No connection history
-              </p>
+              <p className="text-[length:var(--text-sm)] text-text-muted">No connection history</p>
               <p className="text-[length:var(--text-xs)] text-text-muted/60 text-center max-w-xs">
                 Your SSH connection log will appear here as you connect to hosts
               </p>
@@ -413,11 +435,17 @@ function groupByDate(entries: ConnectionHistoryEntry[]): DateGroup[] {
     const d = parseSqliteUtc(entry.connected_at);
     const dateStr = d.toDateString();
 
-    const label = dateStr === todayStr
-      ? "Today"
-      : dateStr === yesterdayStr
-        ? "Yesterday"
-        : d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const label =
+      dateStr === todayStr
+        ? "Today"
+        : dateStr === yesterdayStr
+          ? "Yesterday"
+          : d.toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            });
 
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label)!.push(entry);

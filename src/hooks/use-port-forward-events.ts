@@ -22,7 +22,11 @@ export function usePortForwardEvents() {
           updateTunnelStatus(event.payload);
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
       } catch {
         // Tauri API not available
       }

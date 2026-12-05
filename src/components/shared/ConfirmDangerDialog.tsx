@@ -33,7 +33,6 @@ export function ConfirmDangerDialog({
       busy={busy}
       footer={
         <>
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
           <button autoFocus type="button" onClick={onCancel} disabled={busy} className={BTN_GHOST}>
             {cancelLabel}
           </button>

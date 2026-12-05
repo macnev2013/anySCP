@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { useSshOutput } from "../../hooks/use-ssh-events";
-import {
-  ensureTerminal,
-  getTerminal,
-  getTerminalTheme,
-} from "../../stores/terminal-instances";
+import { ensureTerminal, getTerminal, getTerminalTheme } from "../../stores/terminal-instances";
 import { useSettingsStore } from "../../stores/settings-store";
 import type { SessionId } from "../../types";
 
@@ -69,11 +65,7 @@ export function Terminal({ sessionId }: TerminalProps) {
 
       observer = new ResizeObserver(() => {
         requestAnimationFrame(() => {
-          if (
-            !disposed &&
-            container.clientWidth > 0 &&
-            container.clientHeight > 0
-          ) {
+          if (!disposed && container.clientWidth > 0 && container.clientHeight > 0) {
             fitAddon.fit();
           }
         });
@@ -119,7 +111,9 @@ export function Terminal({ sessionId }: TerminalProps) {
         try {
           const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
           await writeText(selection);
-        } catch { /* clipboard unavailable */ }
+        } catch {
+          /* clipboard unavailable */
+        }
       })();
     });
 
@@ -129,7 +123,9 @@ export function Terminal({ sessionId }: TerminalProps) {
           const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
           const text = await readText();
           if (text) term.paste(text);
-        } catch { /* clipboard read unavailable */ }
+        } catch {
+          /* clipboard read unavailable */
+        }
       })();
     };
 

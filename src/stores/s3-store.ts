@@ -30,10 +30,20 @@ interface S3State {
   setActiveS3Session: (id: string | null) => void;
   setBuckets: (sessionId: string, buckets: S3BucketInfo[]) => void;
   setCurrentBucket: (sessionId: string, bucket: string) => void;
-  setEntries: (sessionId: string, prefix: string, entries: S3Entry[], nextToken?: string | null) => void;
+  setEntries: (
+    sessionId: string,
+    prefix: string,
+    entries: S3Entry[],
+    nextToken?: string | null,
+  ) => void;
   /** Append a further page to the current listing. Ignored if the user has
    *  navigated away from `prefix` since the page was requested. */
-  appendEntries: (sessionId: string, prefix: string, entries: S3Entry[], nextToken: string | null) => void;
+  appendEntries: (
+    sessionId: string,
+    prefix: string,
+    entries: S3Entry[],
+    nextToken: string | null,
+  ) => void;
   setLoading: (sessionId: string, loading: boolean) => void;
   setError: (sessionId: string, error: string | null) => void;
   setSort: (sessionId: string, sortBy: "name" | "size" | "modified", sortAsc: boolean) => void;
@@ -69,9 +79,10 @@ export const useS3Store = create<S3State>((set, get) => ({
     set((state) => {
       const next = new Map(state.sessions);
       next.delete(sessionId);
-      const newActive = state.activeS3SessionId === sessionId
-        ? (next.keys().next().value ?? null)
-        : state.activeS3SessionId;
+      const newActive =
+        state.activeS3SessionId === sessionId
+          ? (next.keys().next().value ?? null)
+          : state.activeS3SessionId;
       return { sessions: next, activeS3SessionId: newActive };
     }),
 
@@ -91,7 +102,13 @@ export const useS3Store = create<S3State>((set, get) => ({
       const session = state.sessions.get(sessionId);
       if (!session) return state;
       const next = new Map(state.sessions);
-      next.set(sessionId, { ...session, currentBucket: bucket, currentPrefix: "", entries: [], nextToken: null });
+      next.set(sessionId, {
+        ...session,
+        currentBucket: bucket,
+        currentPrefix: "",
+        entries: [],
+        nextToken: null,
+      });
       return { sessions: next };
     }),
 
@@ -100,7 +117,14 @@ export const useS3Store = create<S3State>((set, get) => ({
       const session = state.sessions.get(sessionId);
       if (!session) return state;
       const next = new Map(state.sessions);
-      next.set(sessionId, { ...session, currentPrefix: prefix, entries, nextToken, loading: false, error: null });
+      next.set(sessionId, {
+        ...session,
+        currentPrefix: prefix,
+        entries,
+        nextToken,
+        loading: false,
+        error: null,
+      });
       return { sessions: next };
     }),
 
@@ -146,15 +170,16 @@ export const useS3Store = create<S3State>((set, get) => ({
       return { sessions: next };
     }),
 
-  setClipboard: (clipboard) =>
-    set({ clipboard }),
+  setClipboard: (clipboard) => set({ clipboard }),
 
   loadConnections: async () => {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       const conns = await invoke<S3Connection[]>("s3_list_connections");
       set({ connections: conns });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   },
 
   // Optimistically apply a drag-and-drop reordering, then persist it — mirrors
@@ -186,7 +211,11 @@ if (typeof window !== "undefined") {
     __e2eS3Order?: () => Promise<string[]>;
     __e2eS3Upload?: (sessionId: string, localPath: string, key: string) => Promise<void>;
     __e2eS3Download?: (sessionId: string, key: string, localPath: string) => Promise<void>;
-    __e2eS3UploadFiles?: (sessionId: string, localPaths: string[], prefix: string) => Promise<number>;
+    __e2eS3UploadFiles?: (
+      sessionId: string,
+      localPaths: string[],
+      prefix: string,
+    ) => Promise<number>;
   };
   w.__e2eDeleteS3Connection = async (id) => {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -227,7 +256,9 @@ if (typeof window !== "undefined") {
   w.__e2eS3UploadFiles = async (sessionId, localPaths, prefix) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<number>("s3_upload_files", {
-      s3SessionId: sessionId, localPaths, prefix,
+      s3SessionId: sessionId,
+      localPaths,
+      prefix,
     });
   };
 }

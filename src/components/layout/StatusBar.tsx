@@ -46,9 +46,12 @@ export function StatusBar() {
       {activeSession ? (
         <>
           <span className="flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${statusColor} ${activeSession.status === "Connecting" ? "motion-safe:animate-pulse" : ""}`} />
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${statusColor} ${activeSession.status === "Connecting" ? "motion-safe:animate-pulse" : ""}`}
+            />
             <span className="font-mono text-text-primary">
-              {activeSession.hostConfig.username}@{activeSession.hostConfig.host}:{activeSession.hostConfig.port}
+              {activeSession.hostConfig.username}@{activeSession.hostConfig.host}:
+              {activeSession.hostConfig.port}
             </span>
           </span>
           <span className="mx-2 w-px h-3 bg-border" />

@@ -19,8 +19,7 @@ export function GroupDeleteDialog({
   const [deleteHosts, setDeleteHosts] = useState(false);
   const checkboxId = useId();
 
-  const confirmLabel =
-    hostCount > 0 && deleteHosts ? "Delete Group & Hosts" : "Delete Group";
+  const confirmLabel = hostCount > 0 && deleteHosts ? "Delete Group & Hosts" : "Delete Group";
 
   return (
     <ModalShell
@@ -32,7 +31,6 @@ export function GroupDeleteDialog({
       maxWidth="sm"
       footer={
         <>
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
           <button autoFocus type="button" onClick={onCancel} className={BTN_GHOST}>
             Cancel
           </button>

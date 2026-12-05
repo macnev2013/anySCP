@@ -13,7 +13,13 @@ interface ConnectionDialogProps {
   onCancel?: () => void;
 }
 
-export function ConnectionDialog({ label, error, onClose, onRetry, onCancel }: ConnectionDialogProps) {
+export function ConnectionDialog({
+  label,
+  error,
+  onClose,
+  onRetry,
+  onCancel,
+}: ConnectionDialogProps) {
   // While connecting, Escape cancels the attempt; in the error state it closes.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -43,9 +49,7 @@ export function ConnectionDialog({ label, error, onClose, onRetry, onCancel }: C
                 <h2 className="text-[length:var(--text-sm)] font-semibold text-text-primary">
                   Connection Failed
                 </h2>
-                <p className="text-[length:var(--text-xs)] text-text-muted mt-0.5">
-                  {label}
-                </p>
+                <p className="text-[length:var(--text-xs)] text-text-muted mt-0.5">{label}</p>
               </div>
               <button
                 onClick={onClose}
@@ -87,9 +91,7 @@ export function ConnectionDialog({ label, error, onClose, onRetry, onCancel }: C
               <p className="text-[length:var(--text-sm)] font-medium text-text-primary">
                 Connecting...
               </p>
-              <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
-                {label}
-              </p>
+              <p className="text-[length:var(--text-xs)] text-text-muted mt-1">{label}</p>
             </div>
             {onCancel && (
               <button

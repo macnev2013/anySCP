@@ -27,7 +27,14 @@ interface SftpState {
   activeSftpSessionId: string | null;
   clipboard: SftpClipboard | null;
 
-  openSession: (sftpSessionId: string, sshSessionId: string, label: string, username?: string, sudoMode?: boolean, startDirectory?: string) => void;
+  openSession: (
+    sftpSessionId: string,
+    sshSessionId: string,
+    label: string,
+    username?: string,
+    sudoMode?: boolean,
+    startDirectory?: string,
+  ) => void;
   closeSession: (sftpSessionId: string) => void;
   /** Replace an existing session's ID in-place (used by sudo toggle). */
   swapSession: (oldId: string, newId: string, sudoMode: boolean) => void;
@@ -35,11 +42,7 @@ interface SftpState {
   setEntries: (sftpSessionId: string, path: string, entries: SftpEntry[]) => void;
   setLoading: (sftpSessionId: string, loading: boolean) => void;
   setError: (sftpSessionId: string, error: string | null) => void;
-  setSort: (
-    sftpSessionId: string,
-    sortBy: "name" | "size" | "modified",
-    sortAsc: boolean,
-  ) => void;
+  setSort: (sftpSessionId: string, sortBy: "name" | "size" | "modified", sortAsc: boolean) => void;
   setClipboard: (clipboard: SftpClipboard | null) => void;
 }
 
@@ -89,7 +92,14 @@ export const useSftpStore = create<SftpState>((set) => ({
       next.delete(oldId);
       // Keep currentPath (via ...old) so the remounted view reloads the same
       // directory; only the entries are cleared pending the fresh listing.
-      next.set(newId, { ...old, sftpSessionId: newId, sudoMode, entries: [], loading: false, error: null });
+      next.set(newId, {
+        ...old,
+        sftpSessionId: newId,
+        sudoMode,
+        entries: [],
+        loading: false,
+        error: null,
+      });
       const newActive = state.activeSftpSessionId === oldId ? newId : state.activeSftpSessionId;
       // Re-point an outstanding clipboard so a pending cut/copy still pastes
       // after the session id changes.
@@ -100,15 +110,20 @@ export const useSftpStore = create<SftpState>((set) => ({
       return { sessions: next, activeSftpSessionId: newActive, clipboard };
     }),
 
-  setActiveSftpSession: (id) =>
-    set({ activeSftpSessionId: id }),
+  setActiveSftpSession: (id) => set({ activeSftpSessionId: id }),
 
   setEntries: (sftpSessionId, path, entries) =>
     set((state) => {
       const session = state.sessions.get(sftpSessionId);
       if (!session) return state;
       const next = new Map(state.sessions);
-      next.set(sftpSessionId, { ...session, currentPath: path, entries, loading: false, error: null });
+      next.set(sftpSessionId, {
+        ...session,
+        currentPath: path,
+        entries,
+        loading: false,
+        error: null,
+      });
       return { sessions: next };
     }),
 
@@ -139,8 +154,7 @@ export const useSftpStore = create<SftpState>((set) => ({
       return { sessions: next };
     }),
 
-  setClipboard: (clipboard) =>
-    set({ clipboard }),
+  setClipboard: (clipboard) => set({ clipboard }),
 }));
 
 // E2E test hooks — wrap the backend transfer commands so specs can drive
@@ -150,35 +164,63 @@ export const useSftpStore = create<SftpState>((set) => ({
 if (typeof window !== "undefined") {
   const w = window as unknown as {
     __e2eSftpUpload?: (sessionId: string, localPath: string, remotePath: string) => Promise<string>;
-    __e2eSftpDownload?: (sessionId: string, remotePath: string, localPath: string) => Promise<string>;
-    __e2eSftpEnqueueUpload?: (sessionId: string, localPaths: string[], remoteDir: string) => Promise<string[]>;
-    __e2eSftpEnqueueDownload?: (sessionId: string, remotePaths: string[], localDir: string) => Promise<string[]>;
+    __e2eSftpDownload?: (
+      sessionId: string,
+      remotePath: string,
+      localPath: string,
+    ) => Promise<string>;
+    __e2eSftpEnqueueUpload?: (
+      sessionId: string,
+      localPaths: string[],
+      remoteDir: string,
+    ) => Promise<string[]>;
+    __e2eSftpEnqueueDownload?: (
+      sessionId: string,
+      remotePaths: string[],
+      localDir: string,
+    ) => Promise<string[]>;
     __e2eSftpListTransfers?: () => Promise<unknown[]>;
-    __e2eSftpCopy?: (sessionId: string, sourcePaths: string[], targetDir: string) => Promise<string[]>;
-    __e2eSftpMove?: (sessionId: string, sourcePaths: string[], targetDir: string) => Promise<string[]>;
+    __e2eSftpCopy?: (
+      sessionId: string,
+      sourcePaths: string[],
+      targetDir: string,
+    ) => Promise<string[]>;
+    __e2eSftpMove?: (
+      sessionId: string,
+      sourcePaths: string[],
+      targetDir: string,
+    ) => Promise<string[]>;
   };
   w.__e2eSftpUpload = async (sessionId, localPath, remotePath) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string>("sftp_upload", {
-      sftpSessionId: sessionId, localPath, remotePath,
+      sftpSessionId: sessionId,
+      localPath,
+      remotePath,
     });
   };
   w.__e2eSftpDownload = async (sessionId, remotePath, localPath) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string>("sftp_download", {
-      sftpSessionId: sessionId, remotePath, localPath,
+      sftpSessionId: sessionId,
+      remotePath,
+      localPath,
     });
   };
   w.__e2eSftpEnqueueUpload = async (sessionId, localPaths, remoteDir) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string[]>("sftp_enqueue_upload", {
-      sftpSessionId: sessionId, localPaths, remoteDir,
+      sftpSessionId: sessionId,
+      localPaths,
+      remoteDir,
     });
   };
   w.__e2eSftpEnqueueDownload = async (sessionId, remotePaths, localDir) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string[]>("sftp_enqueue_download", {
-      sftpSessionId: sessionId, remotePaths, localDir,
+      sftpSessionId: sessionId,
+      remotePaths,
+      localDir,
     });
   };
   w.__e2eSftpListTransfers = async () => {
@@ -188,13 +230,17 @@ if (typeof window !== "undefined") {
   w.__e2eSftpCopy = async (sessionId, sourcePaths, targetDir) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string[]>("sftp_copy_entries", {
-      sftpSessionId: sessionId, sourcePaths, targetDir,
+      sftpSessionId: sessionId,
+      sourcePaths,
+      targetDir,
     });
   };
   w.__e2eSftpMove = async (sessionId, sourcePaths, targetDir) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string[]>("sftp_move_entries", {
-      sftpSessionId: sessionId, sourcePaths, targetDir,
+      sftpSessionId: sessionId,
+      sourcePaths,
+      targetDir,
     });
   };
 
@@ -202,25 +248,39 @@ if (typeof window !== "undefined") {
   // the SCP fallback E2E spec to drive the wire-protocol transfers.
   const wScp = window as unknown as {
     __e2eScpUpload?: (sessionId: string, localPath: string, remotePath: string) => Promise<string>;
-    __e2eScpDownload?: (sessionId: string, remotePath: string, localPath: string) => Promise<string>;
-    __e2eScpEnqueueUpload?: (sessionId: string, localPaths: string[], remoteDir: string) => Promise<string[]>;
+    __e2eScpDownload?: (
+      sessionId: string,
+      remotePath: string,
+      localPath: string,
+    ) => Promise<string>;
+    __e2eScpEnqueueUpload?: (
+      sessionId: string,
+      localPaths: string[],
+      remoteDir: string,
+    ) => Promise<string[]>;
   };
   wScp.__e2eScpUpload = async (sessionId, localPath, remotePath) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string>("scp_upload", {
-      scpSessionId: sessionId, localPath, remotePath,
+      scpSessionId: sessionId,
+      localPath,
+      remotePath,
     });
   };
   wScp.__e2eScpDownload = async (sessionId, remotePath, localPath) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string>("scp_download", {
-      scpSessionId: sessionId, remotePath, localPath,
+      scpSessionId: sessionId,
+      remotePath,
+      localPath,
     });
   };
   wScp.__e2eScpEnqueueUpload = async (sessionId, localPaths, remoteDir) => {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<string[]>("scp_enqueue_upload", {
-      scpSessionId: sessionId, localPaths, remoteDir,
+      scpSessionId: sessionId,
+      localPaths,
+      remoteDir,
     });
   };
 }

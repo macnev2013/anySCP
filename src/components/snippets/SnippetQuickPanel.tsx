@@ -58,10 +58,7 @@ export function SnippetQuickPanel() {
   const recentlyUsed = useMemo<Snippet[]>(() => {
     return [...snippets]
       .filter((s) => s.last_used_at)
-      .sort(
-        (a, b) =>
-          new Date(b.last_used_at!).getTime() - new Date(a.last_used_at!).getTime(),
-      )
+      .sort((a, b) => new Date(b.last_used_at!).getTime() - new Date(a.last_used_at!).getTime())
       .slice(0, 5);
   }, [snippets]);
 
@@ -120,11 +117,7 @@ export function SnippetQuickPanel() {
     <>
       {/* Transparent backdrop — click to close (only when floating) */}
       {!pinned && (
-        <div
-          className="absolute inset-0 z-20"
-          onClick={toggleSnippetPanel}
-          aria-hidden="true"
-        />
+        <div className="absolute inset-0 z-20" onClick={toggleSnippetPanel} aria-hidden="true" />
       )}
       <div
         className={[
@@ -223,11 +216,7 @@ export function SnippetQuickPanel() {
             <section className="py-2">
               {displaySnippets.length > 0 ? (
                 displaySnippets.map((s) => (
-                  <QuickSnippetRow
-                    key={s.id}
-                    snippet={s}
-                    onExecute={() => void handleExecute(s)}
-                  />
+                  <QuickSnippetRow key={s.id} snippet={s} onExecute={() => void handleExecute(s)} />
                 ))
               ) : (
                 <p className="text-[length:var(--text-xs)] text-text-muted px-4 py-6 text-center">

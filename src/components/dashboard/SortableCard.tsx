@@ -19,8 +19,9 @@ interface SortableCardProps {
  * dim) while dragging — @dnd-kit drives the actual position.
  */
 export function SortableCard({ id, children }: SortableCardProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
 
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),

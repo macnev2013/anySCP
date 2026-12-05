@@ -69,14 +69,14 @@ describe("RuleDialog — destination host", () => {
 
   it("keeps a saved destination when editing", () => {
     const onSubmit = vi.fn();
-    render(<RuleDialog hosts={[host]} rule={existingRule} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    render(
+      <RuleDialog hosts={[host]} rule={existingRule} onSubmit={onSubmit} onCancel={vi.fn()} />,
+    );
 
     expect(screen.getByTestId("rule-remote-host")).toHaveValue("db.internal");
     fireEvent.click(screen.getByTestId("rule-dialog-save"));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ remote_host: "db.internal" }),
-    );
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ remote_host: "db.internal" }));
   });
 
   it.each([

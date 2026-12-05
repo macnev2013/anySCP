@@ -19,7 +19,12 @@ export interface ModalBackdropProps {
  * Every modal should wrap its panel in this rather than hand-rolling an onClick,
  * so the bug can't come back.
  */
-export function ModalBackdrop({ onClose, closeDisabled = false, className, children }: ModalBackdropProps) {
+export function ModalBackdrop({
+  onClose,
+  closeDisabled = false,
+  className,
+  children,
+}: ModalBackdropProps) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const pressedOnBackdrop = useRef(false);
 
@@ -32,7 +37,13 @@ export function ModalBackdrop({ onClose, closeDisabled = false, className, child
         pressedOnBackdrop.current = e.button === 0 && e.target === backdropRef.current;
       }}
       onMouseUp={(e) => {
-        if (e.button === 0 && e.target === backdropRef.current && pressedOnBackdrop.current && !closeDisabled) onClose();
+        if (
+          e.button === 0 &&
+          e.target === backdropRef.current &&
+          pressedOnBackdrop.current &&
+          !closeDisabled
+        )
+          onClose();
         pressedOnBackdrop.current = false;
       }}
       className={className}

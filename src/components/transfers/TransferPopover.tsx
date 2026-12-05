@@ -16,8 +16,16 @@ interface TransferPopoverProps {
 }
 
 export function TransferPopover({ anchorRect, triggerRef, onClose }: TransferPopoverProps) {
-  const { list, activeCount, queuedCount, finishedCount, onCancel, onRetry, onDismiss, onClearFinished } =
-    useTransfers();
+  const {
+    list,
+    activeCount,
+    queuedCount,
+    finishedCount,
+    onCancel,
+    onRetry,
+    onDismiss,
+    onClearFinished,
+  } = useTransfers();
   const openPageTab = useTabStore((s) => s.openPageTab);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -31,7 +39,8 @@ export function TransferPopover({ anchorRect, triggerRef, onClose }: TransferPop
     const handleClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
-        popoverRef.current && !popoverRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
         !triggerRef?.current?.contains(target)
       ) {
         onClose();

@@ -58,9 +58,7 @@ describe("ExplorerView — upload button", () => {
     fireEvent.click(await screen.findByTestId("explorer-upload"));
 
     await waitFor(() => expect(dialogOpen).toHaveBeenCalledTimes(1));
-    expect(dialogOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ multiple: true }),
-    );
+    expect(dialogOpen).toHaveBeenCalledWith(expect.objectContaining({ multiple: true }));
 
     await waitFor(() => expect(enqueueCall()).toBeDefined());
     expect(enqueueCall()?.[1]).toEqual({

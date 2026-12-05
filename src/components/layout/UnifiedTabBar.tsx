@@ -125,16 +125,28 @@ export function UnifiedTabBar() {
       if (termTab) {
         const sessionIds = collectLayoutIds(termTab.layout);
         for (const sid of sessionIds) {
-          try { await invoke("ssh_disconnect", { sessionId: sid }); } catch { /* ok */ }
+          try {
+            await invoke("ssh_disconnect", { sessionId: sid });
+          } catch {
+            /* ok */
+          }
           useSessionStore.getState().removeSession(sid);
         }
       }
     } else if (tab.type === "sftp") {
-      try { await invoke("sftp_close", { sftpSessionId: tabId }); } catch { /* ok */ }
+      try {
+        await invoke("sftp_close", { sftpSessionId: tabId });
+      } catch {
+        /* ok */
+      }
       const { useSftpStore } = await import("../../stores/sftp-store");
       useSftpStore.getState().closeSession(tabId);
     } else if (tab.type === "s3") {
-      try { await invoke("s3_disconnect", { s3SessionId: tabId }); } catch { /* ok */ }
+      try {
+        await invoke("s3_disconnect", { s3SessionId: tabId });
+      } catch {
+        /* ok */
+      }
       const { useS3Store } = await import("../../stores/s3-store");
       useS3Store.getState().closeSession(tabId);
     }
@@ -187,10 +199,13 @@ export function UnifiedTabBar() {
             const firstSession = firstSessionId ? sessions.get(firstSessionId) : null;
             const status = firstSession?.status ?? "Disconnected";
             statusDot =
-              status === "Connected"    ? "bg-status-connected" :
-              status === "Connecting"   ? "bg-status-connecting motion-safe:animate-pulse" :
-              status === "Error"        ? "bg-status-error" :
-                                          "bg-status-disconnected";
+              status === "Connected"
+                ? "bg-status-connected"
+                : status === "Connecting"
+                  ? "bg-status-connecting motion-safe:animate-pulse"
+                  : status === "Error"
+                    ? "bg-status-error"
+                    : "bg-status-disconnected";
             isZoomed = isActive && zoomedPaneId !== null;
           }
 
@@ -207,8 +222,18 @@ export function UnifiedTabBar() {
               data-tab-label={tab.label}
               onClick={() => setActiveTab(tabId)}
               // Middle-click closes the tab, like a browser.
-              onAuxClick={(e) => { if (e.button === 1 && closeable) { e.preventDefault(); void handleClose(tabId, tab, e); } }}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveTab(tabId); } }}
+              onAuxClick={(e) => {
+                if (e.button === 1 && closeable) {
+                  e.preventDefault();
+                  void handleClose(tabId, tab, e);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActiveTab(tabId);
+                }
+              }}
               title={tab.label + (paneCount > 1 ? ` (${paneCount} panes)` : "")}
               className={[
                 "group relative flex items-center gap-2 px-3.5 h-[32px] shrink-0 max-w-[220px]",
@@ -238,9 +263,7 @@ export function UnifiedTabBar() {
                   toggling font-medium on activate/deactivate doesn't resize the
                   tab and shift its neighbours (see .label-stable-bold). */}
               <span data-label={tab.label} className="label-stable-bold">
-                <span className={`truncate ${isActive ? "font-medium" : ""}`}>
-                  {tab.label}
-                </span>
+                <span className={`truncate ${isActive ? "font-medium" : ""}`}>{tab.label}</span>
               </span>
 
               {/* Split indicator (terminal only) */}
@@ -289,7 +312,6 @@ export function UnifiedTabBar() {
             </div>
           );
         })}
-
       </div>
 
       {overflow && (

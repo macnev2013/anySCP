@@ -20,16 +20,16 @@ type EnvironmentValue = "production" | "staging" | "dev" | "testing";
 
 const ENV_BADGE_CLASSES: Record<EnvironmentValue, string> = {
   production: "bg-[oklch(0.650_0.200_25/0.15)] text-[oklch(0.650_0.200_25)]",
-  staging:    "bg-[oklch(0.750_0.160_80/0.15)] text-[oklch(0.750_0.160_80)]",
-  dev:        "bg-[oklch(0.720_0.180_155/0.15)] text-[oklch(0.720_0.180_155)]",
-  testing:    "bg-[oklch(0.700_0.150_250/0.15)] text-[oklch(0.700_0.150_250)]",
+  staging: "bg-[oklch(0.750_0.160_80/0.15)] text-[oklch(0.750_0.160_80)]",
+  dev: "bg-[oklch(0.720_0.180_155/0.15)] text-[oklch(0.720_0.180_155)]",
+  testing: "bg-[oklch(0.700_0.150_250/0.15)] text-[oklch(0.700_0.150_250)]",
 };
 
 const ENV_LABELS: Record<EnvironmentValue, string> = {
   production: "PROD",
-  staging:    "STAGE",
-  dev:        "DEV",
-  testing:    "TEST",
+  staging: "STAGE",
+  dev: "DEV",
+  testing: "TEST",
 };
 
 function isEnvironmentValue(val: string): val is EnvironmentValue {
@@ -68,7 +68,13 @@ export function S3Card({ conn, onConnect, onEdit, onDuplicate, onDelete }: S3Car
     { label: "Explore", icon: FolderOpen, onClick: () => onConnect(conn) },
     { label: "Edit", icon: Pencil, onClick: () => onEdit(conn) },
     { label: "Duplicate", icon: Copy, onClick: () => onDuplicate(conn) },
-    { label: "Delete", icon: Trash2, danger: true, separator: true, onClick: () => setConfirmDelete(true) },
+    {
+      label: "Delete",
+      icon: Trash2,
+      danger: true,
+      separator: true,
+      onClick: () => setConfirmDelete(true),
+    },
   ];
 
   return (
@@ -93,7 +99,6 @@ export function S3Card({ conn, onConnect, onEdit, onDuplicate, onDelete }: S3Car
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         ].join(" ")}
       >
-
         {/* Color accent gradient */}
         <div
           className="absolute inset-0 pointer-events-none -z-10 opacity-70 group-hover:opacity-100 transition-opacity duration-[var(--duration-fast)]"

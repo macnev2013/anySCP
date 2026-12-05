@@ -2,8 +2,16 @@ import { useTransfers } from "../../hooks/use-transfers";
 import { TransferList } from "./TransferList";
 
 export function TransfersPage() {
-  const { list, activeCount, queuedCount, finishedCount, onCancel, onRetry, onDismiss, onClearFinished } =
-    useTransfers();
+  const {
+    list,
+    activeCount,
+    queuedCount,
+    finishedCount,
+    onCancel,
+    onRetry,
+    onDismiss,
+    onClearFinished,
+  } = useTransfers();
 
   const summaryParts: string[] = [];
   if (activeCount > 0) summaryParts.push(`${activeCount} active`);
@@ -16,7 +24,9 @@ export function TransfersPage() {
         {/* Page title */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">Transfers</h1>
+            <h1 className="text-[length:var(--text-lg)] font-semibold text-text-primary">
+              Transfers
+            </h1>
             <p className="text-[length:var(--text-xs)] text-text-muted mt-1">
               Active, queued, and completed file transfers across all sessions
             </p>

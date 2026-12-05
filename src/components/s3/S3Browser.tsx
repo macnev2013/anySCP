@@ -52,7 +52,9 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
 
     (async () => {
       try {
-        type DragDropTarget = { onDragDropEvent: (cb: (e: DragDropEventPayload) => void) => Promise<() => void> };
+        type DragDropTarget = {
+          onDragDropEvent: (cb: (e: DragDropEventPayload) => void) => Promise<() => void>;
+        };
         let appWindow: DragDropTarget | null = null;
 
         try {
@@ -95,7 +97,9 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
               } catch (err) {
                 console.error("Drag-drop upload failed:", err);
               } finally {
-                setTimeout(() => { isProcessingDrop.current = false; }, 500);
+                setTimeout(() => {
+                  isProcessingDrop.current = false;
+                }, 500);
               }
             })();
           } else {
@@ -103,14 +107,20 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
       } catch {
         // Tauri API not available
       }
     })();
 
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
   }, [sessionId, session?.currentBucket, isActive]);
 
   // ─── Load buckets / objects ───────────────────────────────────────────────
@@ -122,28 +132,35 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
       const buckets = await invoke<S3BucketInfo[]>("s3_list_buckets", { s3SessionId: sessionId });
       setBuckets(sessionId, buckets);
     } catch (err) {
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message) : "Failed to list buckets";
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: string }).message)
+          : "Failed to list buckets";
       setError(sessionId, msg);
     }
   }, [sessionId, setLoading, setBuckets, setError]);
 
-  const loadObjects = useCallback(async (prefix: string) => {
-    setLoading(sessionId, true);
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const result = await invoke<S3ListResult>("s3_list_objects", {
-        s3SessionId: sessionId,
-        prefix,
-        continuationToken: null,
-      });
-      setEntries(sessionId, prefix, result.entries, result.continuation_token);
-    } catch (err) {
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message) : "Failed to list objects";
-      setError(sessionId, msg);
-    }
-  }, [sessionId, setLoading, setEntries, setError]);
+  const loadObjects = useCallback(
+    async (prefix: string) => {
+      setLoading(sessionId, true);
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const result = await invoke<S3ListResult>("s3_list_objects", {
+          s3SessionId: sessionId,
+          prefix,
+          continuationToken: null,
+        });
+        setEntries(sessionId, prefix, result.entries, result.continuation_token);
+      } catch (err) {
+        const msg =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Failed to list objects";
+        setError(sessionId, msg);
+      }
+    },
+    [sessionId, setLoading, setEntries, setError],
+  );
 
   // Fetch the next page of the current prefix. Listings come back a page
   // (1000 keys) at a time so huge prefixes open instantly instead of the app
@@ -162,24 +179,31 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
       });
       appendEntries(sessionId, prefix, result.entries, result.continuation_token);
     } catch (err) {
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message) : "Failed to list objects";
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: string }).message)
+          : "Failed to list objects";
       setError(sessionId, msg);
     }
   }, [sessionId, setLoading, appendEntries, setError]);
 
-  const selectBucket = useCallback(async (bucketName: string) => {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("s3_switch_bucket", { s3SessionId: sessionId, bucketName });
-      setCurrentBucket(sessionId, bucketName);
-      await loadObjects("");
-    } catch (err) {
-      const msg = err && typeof err === "object" && "message" in err
-        ? String((err as { message: string }).message) : "Failed to switch bucket";
-      setError(sessionId, msg);
-    }
-  }, [sessionId, setCurrentBucket, loadObjects, setError]);
+  const selectBucket = useCallback(
+    async (bucketName: string) => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("s3_switch_bucket", { s3SessionId: sessionId, bucketName });
+        setCurrentBucket(sessionId, bucketName);
+        await loadObjects("");
+      } catch (err) {
+        const msg =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Failed to switch bucket";
+        setError(sessionId, msg);
+      }
+    },
+    [sessionId, setCurrentBucket, loadObjects, setError],
+  );
 
   useEffect(() => {
     // If a bucket was already selected (e.g. set by the card-click flow that
@@ -187,7 +211,7 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
     // Otherwise show the bucket picker.
     if (session?.currentBucket) void loadObjects("");
     else void loadBuckets();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, session?.currentBucket]);
 
   // ─── Auto-refresh on upload completion ────────────────────────────────────
@@ -206,11 +230,7 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
           status: string;
         }>("s3:transfer", (event) => {
           const { s3_session_id, direction, status } = event.payload;
-          if (
-            s3_session_id === sessionId &&
-            direction === "Upload" &&
-            status === "Completed"
-          ) {
+          if (s3_session_id === sessionId && direction === "Upload" && status === "Completed") {
             setTimeout(() => {
               const prefix = currentPrefixRef.current;
               void loadObjects(prefix);
@@ -218,11 +238,20 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
           }
         });
 
-        if (aborted) { unsub(); } else { unlisten = unsub; }
-      } catch { /* Not in Tauri context */ }
+        if (aborted) {
+          unsub();
+        } else {
+          unlisten = unsub;
+        }
+      } catch {
+        /* Not in Tauri context */
+      }
     })();
-    return () => { aborted = true; unlisten?.(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      aborted = true;
+      unlisten?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   // ─── New folder/file (inline) ─────────────────────────────────────────────
@@ -244,67 +273,85 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
     };
   }, [isActive]);
 
-  const handleCreateFile = useCallback(async (name: string) => {
-    setCreatingFile(false);
-    if (!name.trim() || !session) return;
-    const key = session.currentPrefix + name.trim();
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("s3_create_file", { s3SessionId: sessionId, key });
-      await loadObjects(session.currentPrefix);
-    } catch { /* Error shown via refresh */ }
-  }, [sessionId, session, loadObjects]);
+  const handleCreateFile = useCallback(
+    async (name: string) => {
+      setCreatingFile(false);
+      if (!name.trim() || !session) return;
+      const key = session.currentPrefix + name.trim();
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("s3_create_file", { s3SessionId: sessionId, key });
+        await loadObjects(session.currentPrefix);
+      } catch {
+        /* Error shown via refresh */
+      }
+    },
+    [sessionId, session, loadObjects],
+  );
 
-  const handleCreateFolder = useCallback(async (name: string) => {
-    setCreatingFolder(false);
-    if (!name.trim() || !session) return;
-    const prefix = session.currentPrefix + name.trim() + "/";
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("s3_create_folder", { s3SessionId: sessionId, prefix });
-      await loadObjects(session.currentPrefix);
-    } catch { /* Error shown via refresh */ }
-  }, [sessionId, session, loadObjects]);
+  const handleCreateFolder = useCallback(
+    async (name: string) => {
+      setCreatingFolder(false);
+      if (!name.trim() || !session) return;
+      const prefix = session.currentPrefix + name.trim() + "/";
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("s3_create_folder", { s3SessionId: sessionId, prefix });
+        await loadObjects(session.currentPrefix);
+      } catch {
+        /* Error shown via refresh */
+      }
+    },
+    [sessionId, session, loadObjects],
+  );
 
   // ─── Delete ──────────────────────────────────────────────────────────────
 
-  const handleDelete = useCallback(async (entriesToDelete: ExplorerEntry[]) => {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      for (const entry of entriesToDelete) {
-        if (entry.entryType === "Directory") {
-          // Delete all objects under this prefix
-          await invoke("s3_delete_prefix", { s3SessionId: sessionId, prefix: entry.id });
-        } else {
-          await invoke("s3_delete_object", { s3SessionId: sessionId, key: entry.id });
+  const handleDelete = useCallback(
+    async (entriesToDelete: ExplorerEntry[]) => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        for (const entry of entriesToDelete) {
+          if (entry.entryType === "Directory") {
+            // Delete all objects under this prefix
+            await invoke("s3_delete_prefix", { s3SessionId: sessionId, prefix: entry.id });
+          } else {
+            await invoke("s3_delete_object", { s3SessionId: sessionId, key: entry.id });
+          }
         }
+      } catch {
+        /* Partial deletes may occur */
       }
-    } catch { /* Partial deletes may occur */ }
-    if (session) void loadObjects(session.currentPrefix);
-  }, [sessionId, session, loadObjects]);
+      if (session) void loadObjects(session.currentPrefix);
+    },
+    [sessionId, session, loadObjects],
+  );
 
   // ─── Download (enqueue) ────────────────────────────────────────────────────
 
-  const handleDownload = useCallback(async (entry: ExplorerEntry) => {
-    if (entry.entryType === "Directory") return;
-    try {
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const savePath = await save({ defaultPath: entry.name, title: `Download "${entry.name}"` });
-      if (!savePath) return;
+  const handleDownload = useCallback(
+    async (entry: ExplorerEntry) => {
+      if (entry.entryType === "Directory") return;
+      try {
+        const { save } = await import("@tauri-apps/plugin-dialog");
+        const savePath = await save({ defaultPath: entry.name, title: `Download "${entry.name}"` });
+        if (!savePath) return;
 
-      // Download to the user-chosen (possibly renamed) path THROUGH the transfer
-      // pipeline, so it streams to disk, shows progress, and is cancellable — and
-      // any failure surfaces in the transfers panel instead of being dropped.
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("s3_enqueue_download_as", {
-        s3SessionId: sessionId,
-        key: entry.id,
-        localPath: savePath,
-      });
-    } catch (err) {
-      setError(sessionId, err instanceof Error ? err.message : String(err));
-    }
-  }, [sessionId, setError]);
+        // Download to the user-chosen (possibly renamed) path THROUGH the transfer
+        // pipeline, so it streams to disk, shows progress, and is cancellable — and
+        // any failure surfaces in the transfers panel instead of being dropped.
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("s3_enqueue_download_as", {
+          s3SessionId: sessionId,
+          key: entry.id,
+          localPath: savePath,
+        });
+      } catch (err) {
+        setError(sessionId, err instanceof Error ? err.message : String(err));
+      }
+    },
+    [sessionId, setError],
+  );
 
   // ─── Upload (dialog, enqueue) ─────────────────────────────────────────────
 
@@ -321,7 +368,9 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
         localPaths: [path],
         prefix: session.currentPrefix,
       });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   }, [sessionId, session]);
 
   // Upload one or more whole folders. The picker is folder-only, so the queue
@@ -341,35 +390,45 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
         localPaths,
         prefix: session.currentPrefix,
       });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
   }, [sessionId, session]);
 
   // ─── Edit in external editor ───────────────────────────────────────────────
 
-  const handleEditInEditor = useCallback((entry: ExplorerEntry, editor?: EditorConfig) => {
-    void openInEditorWithProgress(`${sessionId}\0${entry.id}`, entry.name, async () => {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("s3_edit_external", {
-        s3SessionId: sessionId,
-        key: entry.id,
-        editor: editor ?? null,
+  const handleEditInEditor = useCallback(
+    (entry: ExplorerEntry, editor?: EditorConfig) => {
+      void openInEditorWithProgress(`${sessionId}\0${entry.id}`, entry.name, async () => {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("s3_edit_external", {
+          s3SessionId: sessionId,
+          key: entry.id,
+          editor: editor ?? null,
+        });
       });
-    });
-  }, [sessionId]);
+    },
+    [sessionId],
+  );
 
   // ─── Presign URL ──────────────────────────────────────────────────────────
 
-  const handlePresignUrl = useCallback(async (entry: ExplorerEntry) => {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const url = await invoke<string>("s3_presign_url", {
-        s3SessionId: sessionId,
-        key: entry.id,
-        expirySecs: 3600,
-      });
-      await navigator.clipboard.writeText(url);
-    } catch { /* best-effort */ }
-  }, [sessionId]);
+  const handlePresignUrl = useCallback(
+    async (entry: ExplorerEntry) => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const url = await invoke<string>("s3_presign_url", {
+          s3SessionId: sessionId,
+          key: entry.id,
+          expirySecs: 3600,
+        });
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* best-effort */
+      }
+    },
+    [sessionId],
+  );
 
   // ─── Get Info ─────────────────────────────────────────────────────────────
   // For S3, `s3_head_object` returns fresh metadata. We don't need special
@@ -407,14 +466,20 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
     return (
       <div className="flex flex-col h-full overflow-hidden">
         <div className="flex items-center h-10 px-3 border-b border-border bg-bg-surface shrink-0 gap-2 no-select">
-          <span className="text-[length:var(--text-sm)] font-medium text-text-primary">Buckets</span>
+          <span className="text-[length:var(--text-sm)] font-medium text-text-primary">
+            Buckets
+          </span>
           <span className="flex-1" />
           <button
             onClick={() => void loadBuckets()}
             title="Refresh"
             className="flex items-center justify-center w-7 h-7 rounded-md text-text-muted hover:text-text-secondary hover:bg-bg-subtle transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <RefreshCw size={15} strokeWidth={1.8} className={session.loading ? "motion-safe:animate-spin" : ""} />
+            <RefreshCw
+              size={15}
+              strokeWidth={1.8}
+              className={session.loading ? "motion-safe:animate-spin" : ""}
+            />
           </button>
         </div>
 
@@ -431,7 +496,9 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
               className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-bg-subtle transition-colors duration-[var(--duration-fast)] text-left"
             >
               <Folder size={16} strokeWidth={1.8} className="text-accent shrink-0" />
-              <span className="text-[length:var(--text-sm)] text-text-primary font-mono">{bucket.name}</span>
+              <span className="text-[length:var(--text-sm)] text-text-primary font-mono">
+                {bucket.name}
+              </span>
             </button>
           ))}
           {!session.loading && session.buckets.length === 0 && !session.error && (
@@ -493,8 +560,14 @@ export function S3Browser({ sessionId, isActive = true }: S3BrowserProps) {
       />
 
       {session.nextToken && (
-        <div data-testid="s3-load-more" className="flex items-center justify-center gap-3 px-4 py-2 border-t border-border bg-bg-surface shrink-0 no-select">
-          <span data-testid="s3-load-more-count" className="text-[length:var(--text-xs)] text-text-muted">
+        <div
+          data-testid="s3-load-more"
+          className="flex items-center justify-center gap-3 px-4 py-2 border-t border-border bg-bg-surface shrink-0 no-select"
+        >
+          <span
+            data-testid="s3-load-more-count"
+            className="text-[length:var(--text-xs)] text-text-muted"
+          >
             Showing {session.entries.length.toLocaleString()} items — more available
           </span>
           <button

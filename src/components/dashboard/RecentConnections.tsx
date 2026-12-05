@@ -11,10 +11,7 @@ interface RecentConnectionsProps {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function RecentConnections({
-  connections,
-  onConnect,
-}: RecentConnectionsProps) {
+export function RecentConnections({ connections, onConnect }: RecentConnectionsProps) {
   if (connections.length === 0) return null;
 
   return (

@@ -24,7 +24,7 @@ manual capture. The whole pipeline runs in the e2e container (which has Node +
 `sharp` for framing and ffmpeg for the gif), so output is deterministic and
 needs no host tooling:
 
-1. **Capture** — `screenshot-tools/capture.screens.ts` (a WDIO driver, *not* a
+1. **Capture** — `screenshot-tools/capture.screens.ts` (a WDIO driver, _not_ a
    `*.spec.ts`, so the normal suite skips it; `make screenshots` runs it via
    `--spec`). It seeds representative data and drives the app to each view —
    hosts, snippets, tunnels, terminal, explorer — saving the raw WebKit capture
@@ -36,12 +36,13 @@ needs no host tooling:
 3. **Gif** — `screenshot-tools/build-assets.sh` converts the tour mp4 to
    `screens/anyscp.gif` (ffmpeg, two-pass palette).
 
-Seeding is *representative*, not a pixel replica of the originals — the point is
+Seeding is _representative_, not a pixel replica of the originals — the point is
 assets that regenerate and stay current. Tunables (wallpaper colors, corner
 radius, margins) live at the top of `frame.mjs`.
 
 **Not regenerated:** `screens/header.png` is a hand-made marketing banner (logo
-+ tagline on a grid), not an app capture — leave it as-is.
+
+- tagline on a grid), not an app capture — leave it as-is.
 
 ## Test report (Markdown)
 
@@ -88,16 +89,16 @@ unauthenticated (`-nopw`) because the port is only exposed on localhost.
 
 ## What it covers
 
-| Spec | Backend surface |
-| --- | --- |
-| `01-smoke` | App boots, hosts dashboard renders, DB initialises. |
-| `02-host-crud` | `save_host` (create + update), `list_hosts`, `delete_host`, modal lifecycle. |
-| `03-connect-password` | `ssh_connect` (password), `ssh_send_input`, terminal render, tab close → `ssh_disconnect`. |
-| `04-connect-key` | `ssh_connect` via russh-keys (ed25519). |
-| `05-persistence` | SQLite DB survives an app restart. |
-| `06-error-bad-creds` | Auth-failure path surfaces an error banner in the modal. |
-| `07-sftp-flow` | `vault_save_credential` → keychain → Explorer button → `sftp_open` → `sftp_list_dir`. |
-| `52-scp-flow` | SFTP→SCP fallback against SFTP-disabled targets, run as a matrix over GNU and busybox userlands: lists, create/delete, and a `scp -t`/`-f` upload+download round-trip. |
+| Spec                  | Backend surface                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `01-smoke`            | App boots, hosts dashboard renders, DB initialises.                                                                                                                    |
+| `02-host-crud`        | `save_host` (create + update), `list_hosts`, `delete_host`, modal lifecycle.                                                                                           |
+| `03-connect-password` | `ssh_connect` (password), `ssh_send_input`, terminal render, tab close → `ssh_disconnect`.                                                                             |
+| `04-connect-key`      | `ssh_connect` via russh-keys (ed25519).                                                                                                                                |
+| `05-persistence`      | SQLite DB survives an app restart.                                                                                                                                     |
+| `06-error-bad-creds`  | Auth-failure path surfaces an error banner in the modal.                                                                                                               |
+| `07-sftp-flow`        | `vault_save_credential` → keychain → Explorer button → `sftp_open` → `sftp_list_dir`.                                                                                  |
+| `52-scp-flow`         | SFTP→SCP fallback against SFTP-disabled targets, run as a matrix over GNU and busybox userlands: lists, create/delete, and a `scp -t`/`-f` upload+download round-trip. |
 
 ## How it's wired together
 

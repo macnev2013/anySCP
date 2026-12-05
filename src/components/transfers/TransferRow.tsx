@@ -55,7 +55,11 @@ const SHIMMER_STYLE: React.CSSProperties = {
   animation: "shimmer 1.8s var(--ease-expo-out) infinite",
 };
 
-const ProgressBar = memo(function ProgressBar({ pct, status, label }: {
+const ProgressBar = memo(function ProgressBar({
+  pct,
+  status,
+  label,
+}: {
   pct: number;
   status: TransferStatusValue;
   label: string;
@@ -64,10 +68,13 @@ const ProgressBar = memo(function ProgressBar({ pct, status, label }: {
   const isActive = s === "InProgress";
 
   const barColor =
-    s === "Completed"  ? "var(--color-status-connected)" :
-    s === "Failed"     ? "var(--color-status-error)" :
-    s === "Cancelled"  ? "var(--color-text-muted)" :
-                         "var(--color-accent)";
+    s === "Completed"
+      ? "var(--color-status-connected)"
+      : s === "Failed"
+        ? "var(--color-status-error)"
+        : s === "Cancelled"
+          ? "var(--color-text-muted)"
+          : "var(--color-accent)";
 
   return (
     <div
@@ -86,9 +93,7 @@ const ProgressBar = memo(function ProgressBar({ pct, status, label }: {
         ].join(" ")}
         style={{ width: `${pct}%`, backgroundColor: barColor }}
       >
-        {isActive && (
-          <span className="absolute inset-0 opacity-20" style={SHIMMER_STYLE} />
-        )}
+        {isActive && <span className="absolute inset-0 opacity-20" style={SHIMMER_STYLE} />}
       </div>
     </div>
   );
@@ -124,18 +129,25 @@ export const TransferRow = memo(function TransferRow({
   const hasMultipleFiles = t.files_total > 1;
   const errorMsg = getErrorMessage(t.status);
 
-  const statusLabel =
-    isInProgress ? `${pct}%` :
-    isQueued     ? "Queued" :
-    isCompleted  ? "Done" :
-    isCancelled  ? "Cancelled" :
-    failed       ? "Failed" : "";
+  const statusLabel = isInProgress
+    ? `${pct}%`
+    : isQueued
+      ? "Queued"
+      : isCompleted
+        ? "Done"
+        : isCancelled
+          ? "Cancelled"
+          : failed
+            ? "Failed"
+            : "";
 
-  const statusColor =
-    isCompleted  ? "text-status-connected" :
-    failed       ? "text-status-error" :
-    isInProgress ? "text-accent" :
-                   "text-text-muted";
+  const statusColor = isCompleted
+    ? "text-status-connected"
+    : failed
+      ? "text-status-error"
+      : isInProgress
+        ? "text-accent"
+        : "text-text-muted";
 
   const progressLabel = `${t.name} ${t.direction.toLowerCase()} progress`;
 
@@ -169,14 +181,18 @@ export const TransferRow = memo(function TransferRow({
             {hostLabel && <span>{hostLabel}</span>}
             {hostLabel && hasMultipleFiles && <span> · </span>}
             {hasMultipleFiles && (
-              <span className="tabular-nums">{t.files_done}/{t.files_total} files</span>
+              <span className="tabular-nums">
+                {t.files_done}/{t.files_total} files
+              </span>
             )}
           </p>
         </div>
 
         {/* Status label — hidden for completed (tick shown in actions area instead) */}
         {!isCompleted && (
-          <span className={`text-[length:var(--text-2xs)] font-medium tabular-nums shrink-0 ${statusColor}`}>
+          <span
+            className={`text-[length:var(--text-2xs)] font-medium tabular-nums shrink-0 ${statusColor}`}
+          >
             {statusLabel}
           </span>
         )}
@@ -224,10 +240,7 @@ export const TransferRow = memo(function TransferRow({
       {/* Row 3: Detail line */}
       <div className="flex items-center justify-between gap-3 min-h-[14px]">
         {failed ? (
-          <p
-            className="text-[length:var(--text-2xs)] text-status-error truncate"
-            title={errorMsg}
-          >
+          <p className="text-[length:var(--text-2xs)] text-status-error truncate" title={errorMsg}>
             {errorMsg}
           </p>
         ) : isInProgress ? (
@@ -248,7 +261,9 @@ export const TransferRow = memo(function TransferRow({
           </span>
         ) : isQueued ? (
           <span className="text-[length:var(--text-2xs)] text-text-muted">
-            {t.total_bytes > 0 ? formatBytes(t.total_bytes) : (
+            {t.total_bytes > 0 ? (
+              formatBytes(t.total_bytes)
+            ) : (
               <span style={{ animation: "pulseSubtle 2s ease-in-out infinite" }}>
                 Calculating...
               </span>

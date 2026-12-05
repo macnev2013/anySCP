@@ -56,7 +56,11 @@ services:
     healthcheck:
       # `ss` (iproute2) may not be in the image; fall back to busybox netstat so
       # the check reflects "sshd is listening on 2222" regardless of tooling.
-      test: ["CMD-SHELL", "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222"]
+      test:
+        [
+          "CMD-SHELL",
+          "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222",
+        ]
       interval: 2s
       timeout: 3s
       retries: 40
@@ -151,7 +155,11 @@ services:
     healthcheck:
       # `ss` (iproute2) may not be in the image; fall back to busybox netstat so
       # the check reflects "sshd is listening on 2222" regardless of tooling.
-      test: ["CMD-SHELL", "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222"]
+      test:
+        [
+          "CMD-SHELL",
+          "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222",
+        ]
       interval: 2s
       timeout: 3s
       retries: 40
@@ -184,7 +192,11 @@ services:
     healthcheck:
       # `ss` (iproute2) may not be in the image; fall back to busybox netstat so
       # the check reflects "sshd is listening on 2222" regardless of tooling.
-      test: ["CMD-SHELL", "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222"]
+      test:
+        [
+          "CMD-SHELL",
+          "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222",
+        ]
       interval: 2s
       timeout: 3s
       retries: 40
@@ -206,7 +218,11 @@ services:
     healthcheck:
       # `ss` (iproute2) may not be in the image; fall back to busybox netstat so
       # the check reflects "sshd is listening on 2222" regardless of tooling.
-      test: ["CMD-SHELL", "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222"]
+      test:
+        [
+          "CMD-SHELL",
+          "ss -ltn 2>/dev/null | grep -q :2222 || netstat -lnt 2>/dev/null | grep -q :2222",
+        ]
       interval: 2s
       timeout: 3s
       retries: 40
@@ -362,14 +378,14 @@ services:
       SHARD_INDEX: ${SHARD_INDEX:-}
       SHARD_TOTAL: ${SHARD_TOTAL:-}
     volumes:
-      - ../..:/workspace                            # repo source (rw, so we can build)
-      - cargo-cache:/root/.cargo/registry           # persist crate downloads
-      - rust-target:/workspace/src-tauri/target     # persist build artifacts
-      - node-modules:/workspace/node_modules        # persist top-level node_modules
-      - test-ssh-keys:/keys:ro                      # shared keypair
+      - ../..:/workspace # repo source (rw, so we can build)
+      - cargo-cache:/root/.cargo/registry # persist crate downloads
+      - rust-target:/workspace/src-tauri/target # persist build artifacts
+      - node-modules:/workspace/node_modules # persist top-level node_modules
+      - test-ssh-keys:/keys:ro # shared keypair
     networks: [e2e]
     ports:
-      - "5900:5900"   # x11vnc — connect with a VNC client to watch tests live
+      - "5900:5900" # x11vnc — connect with a VNC client to watch tests live
     init: true
     # tauri-driver spawns WebKitWebDriver; SYS_ADMIN avoids sandbox/seccomp issues.
     cap_add: [SYS_ADMIN]

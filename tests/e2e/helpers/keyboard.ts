@@ -9,17 +9,17 @@ const META = "Control";
 
 /** Tap a single key with the meta modifier (e.g. Cmd+T). */
 export async function cmd(key: string): Promise<void> {
-    await browser.keys([META, key]);
-    // browser.keys() with an array is treated as a chord that releases all
-    // keys at the end, so no separate release needed.
+  await browser.keys([META, key]);
+  // browser.keys() with an array is treated as a chord that releases all
+  // keys at the end, so no separate release needed.
 }
 
 /** Tap meta+shift+key. */
 export async function cmdShift(key: string): Promise<void> {
-    await browser.keys([META, "Shift", key]);
+  await browser.keys([META, "Shift", key]);
 }
 
 /** Tap a single key. */
 export async function tap(key: string): Promise<void> {
-    await browser.keys([key]);
+  await browser.keys([key]);
 }

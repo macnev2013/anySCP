@@ -10,9 +10,7 @@ export function SftpSessionPicker() {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const connectedSessions = Array.from(sessions.values()).filter(
-    (s) => s.status === "Connected",
-  );
+  const connectedSessions = Array.from(sessions.values()).filter((s) => s.status === "Connected");
 
   const handleOpenSftp = async (sshSessionId: string, label: string, username: string) => {
     setOpeningId(sshSessionId);
@@ -37,10 +35,14 @@ export function SftpSessionPicker() {
 
   const statusColor = (status: string) => {
     switch (status) {
-      case "Connected": return "var(--color-status-connected)";
-      case "Connecting": return "var(--color-status-connecting)";
-      case "Error": return "var(--color-status-error)";
-      default: return "var(--color-status-disconnected)";
+      case "Connected":
+        return "var(--color-status-connected)";
+      case "Connecting":
+        return "var(--color-status-connecting)";
+      case "Error":
+        return "var(--color-status-error)";
+      default:
+        return "var(--color-status-disconnected)";
     }
   };
 
@@ -49,7 +51,6 @@ export function SftpSessionPicker() {
   return (
     <div className="flex flex-col h-full overflow-y-scroll bg-bg-base">
       <div className="max-w-lg w-full mx-auto px-8 py-12 flex flex-col gap-6">
-
         {/* Header */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2.5">
@@ -97,7 +98,12 @@ export function SftpSessionPicker() {
                   >
                     {/* Session icon */}
                     <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-bg-base shrink-0">
-                      <TerminalSquare size={16} strokeWidth={1.8} className="text-text-muted" aria-hidden="true" />
+                      <TerminalSquare
+                        size={16}
+                        strokeWidth={1.8}
+                        className="text-text-muted"
+                        aria-hidden="true"
+                      />
                     </div>
 
                     {/* Label + status */}
@@ -119,7 +125,9 @@ export function SftpSessionPicker() {
 
                     {/* Open SFTP button */}
                     <button
-                      onClick={() => void handleOpenSftp(session.id, session.label, session.hostConfig.username)}
+                      onClick={() =>
+                        void handleOpenSftp(session.id, session.label, session.hostConfig.username)
+                      }
                       disabled={isOpening}
                       title={`Open SFTP for ${session.label}`}
                       aria-label={`Open file browser for ${session.label}`}
@@ -135,7 +143,12 @@ export function SftpSessionPicker() {
                     >
                       {isOpening ? (
                         <>
-                          <Loader2 size={13} strokeWidth={2} className="animate-spin" aria-hidden="true" />
+                          <Loader2
+                            size={13}
+                            strokeWidth={2}
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
                           Opening…
                         </>
                       ) : (
@@ -162,16 +175,20 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-4 py-16 text-center">
       <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-bg-surface border border-border">
-        <TerminalSquare size={26} strokeWidth={1.4} className="text-text-muted" aria-hidden="true" />
+        <TerminalSquare
+          size={26}
+          strokeWidth={1.4}
+          className="text-text-muted"
+          aria-hidden="true"
+        />
       </div>
       <div>
         <p className="text-[length:var(--text-sm)] font-medium text-text-secondary">
           No active SSH sessions
         </p>
         <p className="text-[length:var(--text-xs)] text-text-muted mt-1 max-w-xs">
-          Connect to a host from the{" "}
-          <span className="text-accent font-medium">Hosts</span> page first, then
-          return here to browse files.
+          Connect to a host from the <span className="text-accent font-medium">Hosts</span> page
+          first, then return here to browse files.
         </p>
       </div>
     </div>

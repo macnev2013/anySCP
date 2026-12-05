@@ -49,7 +49,12 @@ describe("DropOverwriteDialog", () => {
   it("fires onCancel on Cancel, backdrop click, and Escape", () => {
     const onCancel = vi.fn();
     const { rerender } = render(
-      <DropOverwriteDialog conflicts={["a.txt"]} targetDir="/x" onConfirm={vi.fn()} onCancel={onCancel} />,
+      <DropOverwriteDialog
+        conflicts={["a.txt"]}
+        targetDir="/x"
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
     );
 
     fireEvent.click(screen.getByTestId("explorer-overwrite-cancel"));
@@ -78,7 +83,12 @@ describe("DropOverwriteDialog", () => {
 
     // Keep rerender referenced (the dialog mounts a document keydown listener).
     rerender(
-      <DropOverwriteDialog conflicts={["a.txt"]} targetDir="/x" onConfirm={vi.fn()} onCancel={onCancel} />,
+      <DropOverwriteDialog
+        conflicts={["a.txt"]}
+        targetDir="/x"
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
     );
   });
 

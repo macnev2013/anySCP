@@ -1,8 +1,25 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Folder, Cloud, Server, Database, Globe, Shield, Code,
-  Wifi, Home, Building2, Rocket, Wrench, Monitor, Lock,
-  Zap, Cpu, HardDrive, Network, Radio, Warehouse,
+  Folder,
+  Cloud,
+  Server,
+  Database,
+  Globe,
+  Shield,
+  Code,
+  Wifi,
+  Home,
+  Building2,
+  Rocket,
+  Wrench,
+  Monitor,
+  Lock,
+  Zap,
+  Cpu,
+  HardDrive,
+  Network,
+  Radio,
+  Warehouse,
 } from "lucide-react";
 import { HOST_COLORS } from "./HostCard";
 import { ModalShell, BTN_GHOST, BTN_PRIMARY } from "../shared/ModalShell";
@@ -77,22 +94,28 @@ export function GroupModal({ open, onClose, onSave, initial }: GroupModalProps) 
     }
   }, [open, initial]);
 
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) { setError("Group name is required"); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave({ name: name.trim(), color, icon });
-    } catch (err: unknown) {
-      setError(
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: string }).message)
-          : "Failed to save group",
-      );
-      setSaving(false);
-    }
-  }, [name, color, icon, onSave]);
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!name.trim()) {
+        setError("Group name is required");
+        return;
+      }
+      setSaving(true);
+      setError(null);
+      try {
+        await onSave({ name: name.trim(), color, icon });
+      } catch (err: unknown) {
+        setError(
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Failed to save group",
+        );
+        setSaving(false);
+      }
+    },
+    [name, color, icon, onSave],
+  );
 
   const SelectedIcon = resolveGroupIcon(icon);
 
@@ -172,7 +195,11 @@ export function GroupModal({ open, onClose, onSave, initial }: GroupModalProps) 
                       : "hover:bg-bg-subtle text-text-muted hover:text-text-secondary",
                   ].join(" ")}
                 >
-                  <Icon size={16} strokeWidth={isSelected ? 2 : 1.6} style={isSelected ? { color } : undefined} />
+                  <Icon
+                    size={16}
+                    strokeWidth={isSelected ? 2 : 1.6}
+                    style={isSelected ? { color } : undefined}
+                  />
                 </button>
               );
             })}
@@ -205,7 +232,10 @@ export function GroupModal({ open, onClose, onSave, initial }: GroupModalProps) 
         </div>
 
         {error && (
-          <p className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2" role="alert">
+          <p
+            className="text-[length:var(--text-sm)] text-status-error bg-status-error/10 rounded-lg px-3 py-2"
+            role="alert"
+          >
             {error}
           </p>
         )}
