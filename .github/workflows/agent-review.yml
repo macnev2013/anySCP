@@ -90,6 +90,9 @@ jobs:
         id: claude
         uses: anthropics/claude-code-action@v1
         with:
+          # The agent App opens and updates these PRs (and the dispatcher starts
+          # implement runs as it), so the action must accept that bot as the actor.
+          allowed_bots: "anyscp-agent,anyscp-agent[bot]"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
