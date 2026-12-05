@@ -69,7 +69,7 @@ jobs:
         # Hooks in .claude/settings.json run shell commands and .mcp.json adds
         # tool servers; only the base branch's configuration may apply.
         run: |
-          find . -path ./.agent-base -prune -o ( -name .claude -o -name .mcp.json ) -print0 |
+          find . -path ./.agent-base -prune -o \( -name .claude -o -name .mcp.json \) -print0 |
             xargs -0 -r rm -rf
 
       - name: Prepare review inputs

@@ -106,7 +106,6 @@ jobs:
         with:
           ref: refs/pull/${{ needs.context.outputs.number }}/head
           fetch-depth: 0
-          persist-credentials: false
       - name: Stale-run check
         run: |
           if [ "$(git rev-parse HEAD)" != "${{ needs.context.outputs.head_sha }}" ]; then
@@ -118,13 +117,23 @@ jobs:
         with:
           ref: ${{ needs.context.outputs.base_sha }}
           path: .agent-base
-          persist-credentials: false
           sparse-checkout: |
             .github/prompts
             docs/engineering
             scripts
             CLAUDE.md
           sparse-checkout-cone-mode: false
+      - name: Remove the checkout token before any agent runs
+        # persist-credentials: false would be simpler, but actions/checkout then
+        # trips over the repository's unregistered submodule path. The agents
+        # can read files, so the token must not stay in .git/config.
+        run: |
+          for repo in . .agent-base; do
+            git -C "$repo" config --local --unset-all http.https://github.com/.extraheader || true
+            if git -C "$repo" config --local --get-regexp '^http..*extraheader' >/dev/null; then
+              echo "::error::A credential is still configured in $repo"; exit 1
+            fi
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -183,6 +192,7 @@ jobs:
           SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          SECRET_GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/verdicts"
           out="$RUNNER_TEMP/verdicts/verdict-${{ matrix.reviewer }}.json"
@@ -211,7 +221,6 @@ jobs:
         with:
           ref: refs/pull/${{ needs.context.outputs.number }}/head
           fetch-depth: 0
-          persist-credentials: false
       - name: Stale-run check
         run: |
           if [ "$(git rev-parse HEAD)" != "${{ needs.context.outputs.head_sha }}" ]; then
@@ -223,13 +232,23 @@ jobs:
         with:
           ref: ${{ needs.context.outputs.base_sha }}
           path: .agent-base
-          persist-credentials: false
           sparse-checkout: |
             .github/prompts
             docs/engineering
             scripts
             CLAUDE.md
           sparse-checkout-cone-mode: false
+      - name: Remove the checkout token before any agent runs
+        # persist-credentials: false would be simpler, but actions/checkout then
+        # trips over the repository's unregistered submodule path. The agents
+        # can read files, so the token must not stay in .git/config.
+        run: |
+          for repo in . .agent-base; do
+            git -C "$repo" config --local --unset-all http.https://github.com/.extraheader || true
+            if git -C "$repo" config --local --get-regexp '^http..*extraheader' >/dev/null; then
+              echo "::error::A credential is still configured in $repo"; exit 1
+            fi
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -280,6 +299,7 @@ jobs:
           SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          SECRET_GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/report"
           node "$BASE_DIR/scripts/agent/community.mjs" extract "$RUNNER_TEMP/report/report.json"
@@ -307,7 +327,6 @@ jobs:
         with:
           ref: ${{ needs.context.outputs.base_sha }}
           sparse-checkout: scripts
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -332,6 +351,7 @@ jobs:
           SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          SECRET_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           outcome="$(node scripts/agent/community.mjs compose verdicts report/report.json "$RUNNER_TEMP/comment.md")"
