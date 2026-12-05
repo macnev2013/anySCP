@@ -66,8 +66,12 @@ jobs:
           pr="$(jq -r .number <<<"$pr_json")"; sha="$(jq -r .headRefOid <<<"$pr_json")"
           branch="$(jq -r .headRefName <<<"$pr_json")"
           issue="$(jq -r .title <<<"$pr_json" | grep -oE 'ANY-[0-9]+' | tail -1 || true)"
-          echo "pr=$pr" >> "$GITHUB_OUTPUT"; echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"; echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          {
+            echo "pr=$pr"
+            echo "sha=$sha"
+            echo "branch=$branch"
+            echo "issue=$issue"
+          } >> "$GITHUB_OUTPUT"
           labels="$(jq -r '[.labels[].name] | join(",")' <<<"$pr_json")"
           if [[ ",$labels," != *",agent,"* ]] || [[ ",$labels," == *",agent:needs-human,"* ]]; then
             echo "Not an active agent PR ($labels)."; echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0

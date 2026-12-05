@@ -24,12 +24,11 @@ runs:
     - name: Install frontend dependencies
       shell: bash
       run: pnpm install --frozen-lockfile
-    - uses: awalsh128/cache-apt-pkgs-action@v1
-      with:
-        packages: >-
-          libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-          libsoup-3.0-dev javascriptcoregtk-4.1-dev
-        version: tauri-1
+    - name: Install Tauri system libraries
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev javascriptcoregtk-4.1-dev
     - uses: dtolnay/rust-toolchain@stable
       with:
         components: clippy, rustfmt

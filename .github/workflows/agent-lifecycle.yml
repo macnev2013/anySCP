@@ -39,6 +39,6 @@ jobs:
             printf '🤖 Merged: %s\n' "$URL" > "$RUNNER_TEMP/m.md"
           else
             node scripts/agent/linear.mjs label "$issue" agent:needs-human
-            printf '🤖 The pull request was closed without merging: %s\nThe issue is back with a human; label it `agent:ready` to try again.\n' "$URL" > "$RUNNER_TEMP/m.md"
+            printf '🤖 The pull request was closed without merging: %s\nThe issue is back with a human; label it "agent:ready" to try again.\n' "$URL" > "$RUNNER_TEMP/m.md"
           fi
           node scripts/agent/linear.mjs comment "$issue" "$RUNNER_TEMP/m.md"

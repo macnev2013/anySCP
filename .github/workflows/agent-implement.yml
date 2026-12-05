@@ -117,6 +117,6 @@ jobs:
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          printf '🤖 The implementation run failed: %s\n\nThe issue is back with a human. Re-label it `agent:ready` to retry.\n' "$RUN_URL" > "$RUNNER_TEMP/fail.md"
+          printf '🤖 The implementation run failed: %s\n\nThe issue is back with a human. Re-label it "agent:ready" to retry.\n' "$RUN_URL" > "$RUNNER_TEMP/fail.md"
           node scripts/agent/linear.mjs comment "$ISSUE" "$RUNNER_TEMP/fail.md" || true
           node scripts/agent/linear.mjs label "$ISSUE" agent:needs-human || true
