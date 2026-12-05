@@ -72,6 +72,8 @@ Then add the label **`agent:ready`**. Good agent issues are small (under 800 cha
 | Ask for a one-off change    | Comment `@claude …` on the PR or issue.                                                    |
 | Pause everything            | Set the repository variable `AGENT_ENABLED` to `false`.                                    |
 
+> **Never disable or loosen the `main` ruleset while agent PRs are open.** Every agent PR has auto-merge enabled; the moment the required checks stop being required, GitHub merges them, failing checks or not. To change something on `main` directly, first turn off auto-merge on open agent PRs (or close them), or open a normal PR instead.
+
 ## One-time setup (repository owner)
 
 1. **Merge this pipeline's own PR** with an admin override. Its checks can't pass until the workflows exist on `main`.
