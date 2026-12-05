@@ -1,0 +1,6 @@
+# GUARDRAIL: changes here need human approval (docs/engineering/REVIEW.md).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+doc-valid-idents = ["SFTP", "SSH", "S3", "MinIO", "OpenSSH", "PuTTY", "WebKit", "WebView2", "SQLite", "IPv4", "IPv6", ".."]

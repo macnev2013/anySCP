@@ -76,9 +76,9 @@ pub async fn s3_connect(
     .await;
 
     // Save credentials to vault
-    let vault_key = format!("s3:{}", session_id);
+    let vault_key = format!("s3:{session_id}");
     let cred = crate::vault::StoredCredential::Password {
-        password: format!("{}:{}", access_key, secret_key),
+        password: format!("{access_key}:{secret_key}"),
     };
     let _ =
         tokio::task::spawn_blocking(move || crate::vault::save_credential(&vault_key, &cred)).await;
@@ -146,9 +146,9 @@ pub async fn s3_save_connection(
     .map_err(|e| S3Error::OperationError(e.to_string()))?;
 
     // Save credentials to vault
-    let vault_key = format!("s3:{}", id);
+    let vault_key = format!("s3:{id}");
     let cred = crate::vault::StoredCredential::Password {
-        password: format!("{}:{}", access_key, secret_key),
+        password: format!("{access_key}:{secret_key}"),
     };
     let _ =
         tokio::task::spawn_blocking(move || crate::vault::save_credential(&vault_key, &cred)).await;
@@ -215,9 +215,9 @@ pub async fn s3_update_connection(
     // Only update credentials if both are provided
     if let (Some(ak), Some(sk)) = (access_key, secret_key) {
         if !ak.is_empty() && !sk.is_empty() {
-            let vault_key = format!("s3:{}", id);
+            let vault_key = format!("s3:{id}");
             let cred = crate::vault::StoredCredential::Password {
-                password: format!("{}:{}", ak, sk),
+                password: format!("{ak}:{sk}"),
             };
             let _ = tokio::task::spawn_blocking(move || {
                 crate::vault::save_credential(&vault_key, &cred)
@@ -389,7 +389,7 @@ pub async fn s3_reconnect(
         .ok_or_else(|| S3Error::SessionNotFound(id.clone()))?;
 
     // Load credentials from vault
-    let vault_key = format!("s3:{}", id);
+    let vault_key = format!("s3:{id}");
     let cred = tokio::task::spawn_blocking(move || crate::vault::get_credential(&vault_key))
         .await
         .map_err(|e| S3Error::IoError(format!("task panicked: {e}")))?
@@ -461,7 +461,7 @@ pub async fn s3_list_buckets(
     Ok(result
         .bucket_names()
         .map(|name| S3BucketInfo {
-            name: name.to_string(),
+            name,
             creation_date: None,
         })
         .collect())
@@ -563,7 +563,7 @@ pub async fn s3_list_objects(
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
 
-    let is_truncated = results.last().map(|r| r.is_truncated).unwrap_or(false);
+    let is_truncated = results.last().is_some_and(|r| r.is_truncated);
     let next_token = results
         .last()
         .and_then(|r| r.next_continuation_token.clone());
@@ -687,7 +687,12 @@ pub async fn s3_head_object(
         } else {
             S3EntryType::File
         },
-        size: head.content_length.unwrap_or(0) as u64,
+        // A (malformed) negative Content-Length is reported as 0 rather than
+        // wrapping to a huge u64.
+        size: head
+            .content_length
+            .and_then(|n| u64::try_from(n).ok())
+            .unwrap_or(0),
         last_modified: head.last_modified,
         storage_class: None,
     })
@@ -788,8 +793,7 @@ pub async fn s3_upload_files(
         } else {
             let file_name = path
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "file".to_string());
+                .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().to_string());
             let key = format!("{prefix}{file_name}");
 
             let mut file = tokio::fs::File::open(path)
@@ -817,8 +821,7 @@ async fn upload_directory_recursive(
 ) -> Result<u32, S3Error> {
     let dir_name = local_dir
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "folder".to_string());
+        .map_or_else(|| "folder".to_string(), |n| n.to_string_lossy().to_string());
     let sub_prefix = format!("{prefix}{dir_name}/");
     let mut uploaded = 0u32;
 
@@ -843,8 +846,7 @@ async fn upload_directory_recursive(
         } else {
             let file_name = entry_path
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "file".to_string());
+                .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().to_string());
             let key = format!("{sub_prefix}{file_name}");
 
             let mut file = tokio::fs::File::open(&entry_path)
@@ -1032,8 +1034,7 @@ pub async fn s3_edit_external(
     // Extract filename from the S3 key.
     let file_name = std::path::Path::new(&key)
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "file".to_string());
+        .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().to_string());
 
     // Stage under a per-object subdir so two objects sharing a basename
     // (e.g. a/compose.yml and b/compose.yml) don't clobber each other (#76).
@@ -1083,6 +1084,10 @@ pub async fn s3_edit_external(
 
         let (tx, rx) = mpsc::channel::<Event>();
 
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the watcher cannot be created only this background re-upload task ends, which is the intended policy"
+        )]
         let mut watcher = notify::RecommendedWatcher::new(
             move |res: Result<Event, notify::Error>| {
                 if let Ok(event) = res {
@@ -1093,6 +1098,10 @@ pub async fn s3_edit_external(
         )
         .expect("Failed to create file watcher");
 
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the file cannot be watched only this background re-upload task ends, which is the intended policy"
+        )]
         watcher
             .watch(&local_path_bg, RecursiveMode::NonRecursive)
             .expect("Failed to watch file");

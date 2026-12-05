@@ -35,7 +35,7 @@ pub struct SshSession {
     #[allow(dead_code)]
     session_id: String,
     split_config: SplitConfig,
-    /// When this session is reached through a ProxyJump chain, the jump-host
+    /// When this session is reached through a `ProxyJump` chain, the jump-host
     /// handles (one per hop) are held here so the tunnel underneath stays open
     /// for the session's lifetime. Shared via `Arc` so split panes on the same
     /// connection keep the tunnel alive even after the parent session is closed.
@@ -98,7 +98,7 @@ impl SshSession {
             let startup_tx = cmd_tx.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(800)).await;
-                let input = format!("{}\n", cmd);
+                let input = format!("{cmd}\n");
                 let _ = startup_tx.send(SessionCmd::Data(input.into_bytes()));
             });
         }
@@ -115,14 +115,11 @@ impl SshSession {
                 tokio::select! {
                     msg = channel.wait() => {
                         match msg {
-                            Some(ChannelMsg::Data { data }) => {
-                                let payload = SshOutputPayload {
-                                    session_id: reader_session_id.clone(),
-                                    data: data.to_vec(),
-                                };
-                                let _ = reader_app.emit("ssh:output", &payload);
-                            }
-                            Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            // stdout and stderr are both forwarded to the terminal.
+                            Some(
+                                ChannelMsg::Data { data }
+                                | ChannelMsg::ExtendedData { data, .. },
+                            ) => {
                                 let payload = SshOutputPayload {
                                     session_id: reader_session_id.clone(),
                                     data: data.to_vec(),
@@ -224,14 +221,11 @@ impl SshSession {
                 tokio::select! {
                     msg = channel.wait() => {
                         match msg {
-                            Some(ChannelMsg::Data { data }) => {
-                                let payload = SshOutputPayload {
-                                    session_id: reader_session_id.clone(),
-                                    data: data.to_vec(),
-                                };
-                                let _ = reader_app.emit("ssh:output", &payload);
-                            }
-                            Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            // stdout and stderr are both forwarded to the terminal.
+                            Some(
+                                ChannelMsg::Data { data }
+                                | ChannelMsg::ExtendedData { data, .. },
+                            ) => {
                                 let payload = SshOutputPayload {
                                     session_id: reader_session_id.clone(),
                                     data: data.to_vec(),
@@ -294,7 +288,7 @@ impl SshSession {
         self.handle.clone()
     }
 
-    /// Return the shared ProxyJump tunnel chain so a split pane can keep the same
+    /// Return the shared `ProxyJump` tunnel chain so a split pane can keep the same
     /// tunnel alive for its own lifetime. Empty for a direct connection.
     pub fn jump_handles(&self) -> Arc<Vec<Handle<SshClientHandler>>> {
         self.jump_handles.clone()

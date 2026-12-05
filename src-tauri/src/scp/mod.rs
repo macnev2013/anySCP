@@ -45,7 +45,7 @@ pub enum ScpError {
     ParseError(String),
 }
 
-/// Serialize as `{ kind, message }` — same convention as SshError / SftpError.
+/// Serialize as `{ kind, message }` — same convention as `SshError` / `SftpError`.
 impl Serialize for ScpError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -258,7 +258,7 @@ pub fn format_permissions(mode: u32) -> String {
 /// Quote a path for safe substitution into a shell command.
 ///
 /// Wraps in single quotes and escapes any embedded single quotes as `'\''`.
-/// Safe for any filename including spaces, $, `, *, etc.
+/// Safe for any filename including spaces, `$`, `` ` ``, `*`, etc.
 pub fn shell_quote(path: &str) -> String {
     let mut out = String::with_capacity(path.len() + 2);
     out.push('\'');

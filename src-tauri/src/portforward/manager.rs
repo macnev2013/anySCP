@@ -45,7 +45,7 @@ impl PortForwardManager {
         remote_port: u32,
     ) -> Result<TunnelStatus, SshError> {
         // Stop existing tunnel for this rule if any
-        let _ = self.stop_tunnel(&rule_id);
+        self.stop_tunnel(&rule_id);
 
         // Bind local TCP listener
         let addr = format!("{bind_address}:{local_port}");
@@ -60,8 +60,7 @@ impl PortForwardManager {
         // Get the actual bound port (may differ if local_port was 0)
         let actual_port = listener
             .local_addr()
-            .map(|a| a.port() as u32)
-            .unwrap_or(local_port);
+            .map_or(local_port, |a| u32::from(a.port()));
 
         let cancel_token = CancellationToken::new();
         let connection_count = Arc::new(AtomicU32::new(0));
@@ -122,7 +121,7 @@ impl PortForwardManager {
                                         &rhost,
                                         rport,
                                         &peer_addr.to_string(),
-                                        peer_addr.port() as u32,
+                                        u32::from(peer_addr.port()),
                                         cancel,
                                     )
                                     .await;
@@ -168,7 +167,7 @@ impl PortForwardManager {
         Ok(status)
     }
 
-    pub fn stop_tunnel(&self, rule_id: &str) -> Result<(), SshError> {
+    pub fn stop_tunnel(&self, rule_id: &str) {
         if let Some((_, tunnel)) = self.tunnels.remove(rule_id) {
             tunnel.cancel_token.cancel();
             info!(rule_id = %rule_id, "Tunnel stopped");
@@ -183,7 +182,6 @@ impl PortForwardManager {
                 },
             );
         }
-        Ok(())
     }
 
     pub fn list_active(&self) -> Vec<TunnelStatus> {

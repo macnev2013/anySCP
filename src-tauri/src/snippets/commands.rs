@@ -152,7 +152,7 @@ pub async fn snippet_execute(
     db: State<'_, Arc<HostDb>>,
 ) -> Result<(), SshError> {
     // 1. Write the command followed by a newline to the PTY.
-    let bytes = format!("{}\n", resolved_command).into_bytes();
+    let bytes = format!("{resolved_command}\n").into_bytes();
     ssh.send_input(&session_id, &bytes).await?;
 
     // 2. Record usage statistics in the background — a failure here must not

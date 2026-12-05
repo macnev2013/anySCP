@@ -35,7 +35,7 @@ pub enum SftpError {
     ChannelError(String),
 }
 
-/// Serialize as `{ kind, message }` — same convention as SshError / DbError.
+/// Serialize as `{ kind, message }` — same convention as `SshError` / `DbError`.
 impl Serialize for SftpError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where

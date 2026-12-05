@@ -212,7 +212,7 @@ impl S3Manager {
             .await
             .map_err(|e| S3Error::CredentialError(e.to_string()))?;
 
-        let new_bucket = Bucket::new(bucket_name, session.bucket.region().clone(), creds)
+        let new_bucket = Bucket::new(bucket_name, session.bucket.region(), creds)
             .map_err(|e| S3Error::OperationError(e.to_string()))?;
 
         session.bucket = if session.bucket.is_path_style() {

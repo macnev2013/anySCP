@@ -31,7 +31,7 @@ pub enum Flavor {
     /// (e.g. stripped busybox / Buildroot where the `stat` applet is compiled
     /// out, ancient or minimal embedded userlands). Everything is derived by
     /// parsing `ls -l` output, which is mandated by POSIX and present even on
-    /// the most minimal systems — this is the same approach WinSCP uses in SCP
+    /// the most minimal systems — this is the same approach `WinSCP` uses in SCP
     /// mode. Also used as the universal fallback when a flavor-specific
     /// listing command fails (see [`super::exec::list_dir`]).
     Posix,
@@ -171,7 +171,7 @@ fn parse_sp(sp: &str) -> (ScpEntryType, bool, u32) {
         _ => (ScpEntryType::Other, false),
     };
     let mode = if chars.len() >= 10 {
-        rwx_to_mode(&sp[sp.char_indices().nth(1).map(|(i, _)| i).unwrap_or(1)..])
+        rwx_to_mode(&sp[sp.char_indices().nth(1).map_or(1, |(i, _)| i)..])
     } else {
         0
     };
@@ -591,7 +591,7 @@ fn type_from_ls_mode(mode_str: &str) -> Option<(ScpEntryType, bool, u32)> {
     Some((entry_type, is_symlink, rwx_to_mode(&rwx)))
 }
 
-/// Split a line into (byte_offset, token) pairs on runs of spaces/tabs, so the
+/// Split a line into (`byte_offset`, token) pairs on runs of spaces/tabs, so the
 /// caller can recover the exact remainder (the filename) from the original
 /// bytes without losing internal spacing.
 fn tokens_with_offsets(line: &str) -> Vec<(usize, &str)> {
@@ -662,6 +662,10 @@ fn parse_ls_line(line: &str) -> Option<LsLine<'_>> {
 }
 
 /// Parse `ls -la <dir>` output into directory entries.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "keeps the Result<_, ScpError> signature of the sibling parse_gnu_listing/parse_statc_listing/parse_statf_listing parsers so every listing backend is handled uniformly by exec.rs"
+)]
 pub fn parse_ls_listing(stdout: &[u8], dir: &str) -> Result<Vec<ScpEntry>, ScpError> {
     let text = String::from_utf8_lossy(stdout);
     let mut out = Vec::new();
@@ -683,6 +687,10 @@ pub fn parse_ls_listing(stdout: &[u8], dir: &str) -> Result<Vec<ScpEntry>, ScpEr
 }
 
 /// Parse `ls -lad <path>` output (a single entry) into [`StatInfo`].
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "keeps the Result<_, ScpError> signature of the sibling parse_statc_single/parse_statf_single parsers so every listing backend is handled uniformly by exec.rs"
+)]
 pub fn parse_ls_single(stdout: &[u8]) -> Result<Option<StatInfo>, ScpError> {
     let text = String::from_utf8_lossy(stdout);
     for line in text.lines() {
@@ -738,6 +746,10 @@ fn parse_ls_line_allow_self(line: &str) -> Option<LsLine<'_>> {
 /// and followed by that directory's `ls -l` listing, blocks separated by a
 /// blank line. We track the current header to resolve each entry's full path,
 /// then make it relative to `dir`.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "keeps the Result<_, ScpError> signature of the sibling parse_gnu_tree/parse_statc_tree/parse_statf_tree parsers so every listing backend is handled uniformly by exec.rs"
+)]
 pub fn parse_ls_tree(stdout: &[u8], dir: &str) -> Result<Vec<TreeEntry>, ScpError> {
     let text = String::from_utf8_lossy(stdout);
     let root = dir.trim_end_matches('/');

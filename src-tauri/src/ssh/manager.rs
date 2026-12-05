@@ -29,7 +29,7 @@ type EstablishFuture<'a> =
 struct BareConn {
     /// The authenticated target handle, shared with the SFTP layer.
     handle: Arc<tokio::sync::Mutex<client::Handle<SshClientHandler>>>,
-    /// When the target is reached through a ProxyJump chain, the jump-host
+    /// When the target is reached through a `ProxyJump` chain, the jump-host
     /// handles (one per hop) are stored here so the tunnel underneath stays
     /// open. They are never locked — merely keeping them alive prevents russh
     /// from tearing down the tunnel.
@@ -84,7 +84,7 @@ impl SshManager {
         }
     }
 
-    /// Establish a new SSH connection and return its SessionId.
+    /// Establish a new SSH connection and return its `SessionId`.
     pub async fn connect(
         &self,
         config: HostConfig,
@@ -108,7 +108,7 @@ impl SshManager {
             },
         );
 
-        let keepalive_secs = config.keep_alive_interval.unwrap_or(0) as u64;
+        let keepalive_secs = u64::from(config.keep_alive_interval.unwrap_or(0));
         let russh_config = Arc::new(client::Config {
             // Send SSH keepalive probes rather than arming an inactivity GC timer.
             // `inactivity_timeout` only tears the session down after a quiet
@@ -228,7 +228,7 @@ impl SshManager {
     /// alive beneath it (empty for a direct connection).
     ///
     /// When `config.jump_host` is set the connection is tunnelled, and because a
-    /// jump host may itself be reached through its own ProxyJump this recurses to
+    /// jump host may itself be reached through its own `ProxyJump` this recurses to
     /// build the *entire* chain (`ssh -J a,b,c target`): each hop opens a
     /// `direct-tcpip` channel to the next over the already-authenticated handle
     /// below it. Every returned jump handle MUST outlive the target session —
@@ -272,7 +272,7 @@ impl SshManager {
             let channel = jump_handle
                 .channel_open_direct_tcpip(
                     config.host.clone(),
-                    config.port as u32,
+                    u32::from(config.port),
                     "127.0.0.1".to_string(),
                     0,
                 )

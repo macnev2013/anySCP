@@ -1,0 +1,18 @@
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+# Unit tests must be fast and hermetic. A test still running after 15s is
+# killed and fails: it is doing real I/O or real waiting and belongs in the E2E
+# suite, or should use tokio's paused clock.
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 3 }
+fail-fast = false
+
+[profile.ci]
+slow-timeout = { period = "5s", terminate-after = 3 }
+fail-fast = false
+retries = 0
+failure-output = "immediate-final"
+status-level = "fail"
+final-status-level = "slow"
+
+[profile.ci.junit]
+path = "junit.xml"

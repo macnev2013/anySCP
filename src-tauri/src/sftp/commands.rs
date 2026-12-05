@@ -299,7 +299,7 @@ pub async fn sftp_list_dir(
         // Use only the lower 12 bits (permission + setuid/setgid/sticky).
         let permissions = attrs.permissions.unwrap_or(0) & 0o7777;
         // mtime is Option<u32> in FileAttributes; widen to u64 for the frontend.
-        let modified = attrs.mtime.map(|t| t as u64);
+        let modified = attrs.mtime.map(u64::from);
 
         result.push(SftpEntry {
             name,
@@ -503,8 +503,8 @@ fn chmod_attrs(requested: u32) -> FileAttributes {
 
 /// Whether a post-failure `stat` confirms the chmod actually took effect.
 ///
-/// Some servers apply the chmod but still reply with SSH_FX_FAILURE /
-/// SSH_FX_PERMISSION_DENIED. We only trust that as a false positive when the
+/// Some servers apply the chmod but still reply with `SSH_FX_FAILURE` /
+/// `SSH_FX_PERMISSION_DENIED`. We only trust that as a false positive when the
 /// server actually reported the permissions back and they match — if
 /// `permissions` is absent we can't confirm anything, so the original error
 /// stands (otherwise a chmod-to-`000` would spuriously "match" a missing field).
@@ -518,7 +518,7 @@ fn perms_match(current: &FileAttributes, requested: u32) -> bool {
 /// Returns `Ok(true)` when the server acknowledged the change, `Ok(false)` when
 /// it replied with an error that a follow-up `stat` proved to be a false
 /// positive (a known quirk where the server applies the chmod but still returns
-/// SSH_FX_PERMISSION_DENIED / SSH_FX_FAILURE), and `Err(message)` for a genuine
+/// `SSH_FX_PERMISSION_DENIED` / `SSH_FX_FAILURE`), and `Err(message)` for a genuine
 /// failure. Both `Ok` variants mean the file now holds the requested mode, so
 /// callers must count them equally. The error message is prefixed with the path
 /// for recursive summaries.
@@ -684,8 +684,7 @@ pub async fn sftp_download(
     tokio::spawn(async move {
         let file_name = std::path::Path::new(&remote)
             .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| remote.clone());
+            .map_or_else(|| remote.clone(), |n| n.to_string_lossy().to_string());
 
         let result = download_task(
             sftp_arc,
@@ -831,8 +830,7 @@ async fn sweep_stale_dragout(root: &Path) {
             .ok()
             .and_then(|m| m.modified().ok())
             .and_then(|t| now.duration_since(t).ok())
-            .map(|age| age > DRAGOUT_STALE_AFTER)
-            .unwrap_or(false);
+            .is_some_and(|age| age > DRAGOUT_STALE_AFTER);
         if stale {
             let _ = tokio::fs::remove_dir_all(entry.path()).await;
         }
@@ -848,6 +846,7 @@ async fn stage_file(
     remote_path: &str,
     local_path: &std::path::Path,
 ) -> Result<(), SftpError> {
+    const CHUNK: usize = 32 * 1024; // 32 KB
     let mut remote_file = {
         let sftp = sftp_arc.lock().await;
         sftp.open(remote_path)
@@ -859,7 +858,6 @@ async fn stage_file(
         .await
         .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
 
-    const CHUNK: usize = 32 * 1024; // 32 KB
     let mut buf = vec![0u8; CHUNK];
     loop {
         let n = remote_file
@@ -1145,6 +1143,7 @@ async fn download_task(
     token: CancellationToken,
     app_handle: AppHandle,
 ) -> Result<(), SftpError> {
+    const CHUNK: usize = 32 * 1024; // 32 KB
     let sftp = sftp_arc.lock().await;
 
     // Stat first to get the file size for progress reporting.
@@ -1167,7 +1166,6 @@ async fn download_task(
         .await
         .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
 
-    const CHUNK: usize = 32 * 1024; // 32 KB
     let mut buf = vec![0u8; CHUNK];
     let mut bytes_transferred: u64 = 0;
 
@@ -1253,8 +1251,7 @@ pub async fn sftp_upload(
     tokio::spawn(async move {
         let file_name = std::path::Path::new(&local)
             .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| local.clone());
+            .map_or_else(|| local.clone(), |n| n.to_string_lossy().to_string());
 
         let result = upload_task(
             sftp_arc,
@@ -1304,6 +1301,7 @@ async fn upload_task(
     token: CancellationToken,
     app_handle: AppHandle,
 ) -> Result<(), SftpError> {
+    const CHUNK: usize = 32 * 1024; // 32 KB
     let local_meta = tokio::fs::metadata(&local_path)
         .await
         .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
@@ -1324,7 +1322,6 @@ async fn upload_task(
     // Release the SFTP session lock before doing I/O.
     drop(sftp);
 
-    const CHUNK: usize = 32 * 1024; // 32 KB
     let mut buf = vec![0u8; CHUNK];
     let mut bytes_transferred: u64 = 0;
 
@@ -1377,7 +1374,7 @@ async fn upload_task(
 /// Cancel an in-flight or queued transfer by its `transfer_id`.
 ///
 /// Routes through `TransferManager` first (queue-based transfers), then falls
-/// back to the legacy `SftpManager` token for the old sftp_upload / sftp_download
+/// back to the legacy `SftpManager` token for the old `sftp_upload` / `sftp_download`
 /// commands so backward compatibility is preserved.
 #[tauri::command]
 #[instrument(skip(sftp_manager, transfer_manager), fields(transfer_id = %transfer_id))]
@@ -1414,8 +1411,7 @@ pub async fn sftp_edit_external(
     // Extract filename
     let file_name = std::path::Path::new(&remote_path)
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "file".to_string());
+        .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().to_string());
 
     // Stage under a per-remote-file subdir so two files sharing a basename
     // (e.g. a/compose.yml and b/compose.yml) don't clobber each other (#76).
@@ -1473,6 +1469,10 @@ pub async fn sftp_edit_external(
 
         let (tx, rx) = mpsc::channel::<Event>();
 
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the watcher cannot be created only this background re-upload task ends, which is the intended policy"
+        )]
         let mut watcher = notify::RecommendedWatcher::new(
             move |res: Result<Event, notify::Error>| {
                 if let Ok(event) = res {
@@ -1483,6 +1483,10 @@ pub async fn sftp_edit_external(
         )
         .expect("Failed to create file watcher");
 
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the file cannot be watched only this background re-upload task ends, which is the intended policy"
+        )]
         watcher
             .watch(&local_path_bg, RecursiveMode::NonRecursive)
             .expect("Failed to watch file");
@@ -1633,6 +1637,7 @@ async fn copy_file_remote(
     src: &str,
     dst: &str,
 ) -> Result<(), SftpError> {
+    const CHUNK: usize = 32 * 1024;
     let mut reader = sftp
         .open(src)
         .await
@@ -1646,7 +1651,6 @@ async fn copy_file_remote(
         .await
         .map_err(|e| SftpError::RemoteIoError(format!("Cannot create {dst}: {e}")))?;
 
-    const CHUNK: usize = 32 * 1024;
     let mut buf = vec![0u8; CHUNK];
 
     loop {
@@ -1730,10 +1734,10 @@ pub async fn sftp_move_entries(
     let mut new_paths = Vec::with_capacity(source_paths.len());
 
     for source in &source_paths {
-        let name = std::path::Path::new(source)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
+        let name = std::path::Path::new(source).file_name().map_or_else(
+            || "unknown".to_string(),
+            |n| n.to_string_lossy().to_string(),
+        );
 
         // Prevent moving a directory into itself
         let _target_check = if target_dir == "/" {
@@ -1786,10 +1790,10 @@ pub async fn sftp_copy_entries(
     let mut new_paths = Vec::with_capacity(source_paths.len());
 
     for source in &source_paths {
-        let name = std::path::Path::new(source)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
+        let name = std::path::Path::new(source).file_name().map_or_else(
+            || "unknown".to_string(),
+            |n| n.to_string_lossy().to_string(),
+        );
 
         let deduped = deduplicate_name(&sftp, &target_dir, &name).await;
         let dest = if target_dir == "/" {

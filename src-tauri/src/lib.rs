@@ -70,6 +70,10 @@ pub fn run() {
         .with_env_filter("anyscp=debug,russh=info")
         .init();
 
+    #[expect(
+        clippy::expect_used,
+        reason = "if the Tauri runtime fails to start there is no window to report to; aborting with a message is the intended policy"
+    )]
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())

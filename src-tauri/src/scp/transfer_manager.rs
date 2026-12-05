@@ -160,6 +160,10 @@ impl ScpTransferManager {
     }
 
     fn ensure_worker_spawned(&self) {
+        #[expect(
+            clippy::expect_used,
+            reason = "worker_rx is only held for a take(); a poisoned lock means a prior panic mid-spawn, and propagating that panic is the intended policy"
+        )]
         let mut guard = self.worker_rx.lock().expect("worker_rx mutex poisoned");
         if let Some(mut queue_rx) = guard.take() {
             let jobs = self.jobs.clone();
@@ -170,6 +174,10 @@ impl ScpTransferManager {
 
             tokio::spawn(async move {
                 while let Some(job_id) = queue_rx.recv().await {
+                    #[expect(
+                        clippy::expect_used,
+                        reason = "the transfer semaphore is never closed, so acquire_owned cannot fail"
+                    )]
                     let permit = semaphore
                         .clone()
                         .acquire_owned()
@@ -195,6 +203,10 @@ impl ScpTransferManager {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "milliseconds since the Unix epoch fit in u64 for the next ~584 million years"
+    )]
     fn unix_now_millis() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -264,10 +276,10 @@ impl ScpTransferManager {
             let meta = tokio::fs::metadata(&local_path)
                 .await
                 .map_err(|e| ScpError::LocalIoError(e.to_string()))?;
-            let name = local_path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
+            let name = local_path.file_name().map_or_else(
+                || "unknown".to_string(),
+                |n| n.to_string_lossy().to_string(),
+            );
             let remote_path = format!("{}/{}", remote_dir.trim_end_matches('/'), name);
 
             let job = if meta.is_dir() {
@@ -316,10 +328,10 @@ impl ScpTransferManager {
 
         let mut ids = Vec::with_capacity(remote_paths.len());
         for remote_path in remote_paths {
-            let name = Path::new(&remote_path)
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
+            let name = Path::new(&remote_path).file_name().map_or_else(
+                || "unknown".to_string(),
+                |n| n.to_string_lossy().to_string(),
+            );
 
             let stat = exec::stat(handle.clone(), flavor, &remote_path)
                 .await?
@@ -435,23 +447,20 @@ async fn walk_local_dir_stats(path: &Path) -> (u64, u32) {
 }
 
 async fn walk_local_dir_inner(path: &Path, visited: &mut HashSet<PathBuf>) -> (u64, u32) {
-    let canonical = match tokio::fs::canonicalize(path).await {
-        Ok(p) => p,
-        Err(_) => return (0, 0),
+    let Ok(canonical) = tokio::fs::canonicalize(path).await else {
+        return (0, 0);
     };
     if !visited.insert(canonical) {
         return (0, 0);
     }
     let mut total_bytes = 0u64;
     let mut file_count = 0u32;
-    let mut rd = match tokio::fs::read_dir(path).await {
-        Ok(rd) => rd,
-        Err(_) => return (0, 0),
+    let Ok(mut rd) = tokio::fs::read_dir(path).await else {
+        return (0, 0);
     };
     while let Ok(Some(entry)) = rd.next_entry().await {
-        let meta = match entry.metadata().await {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(meta) = entry.metadata().await else {
+            continue;
         };
         if meta.is_dir() {
             let (b, c) = Box::pin(walk_local_dir_inner(&entry.path(), visited)).await;
@@ -525,9 +534,8 @@ async fn execute_transfer(
 
     // Snapshot the kind + cancel token without holding the DashMap lock across awaits.
     let (kind_desc, cancel_token) = {
-        let job = match jobs.get(job_id) {
-            Some(j) => j,
-            None => return,
+        let Some(job) = jobs.get(job_id) else {
+            return;
         };
         let desc = match &job.kind {
             TransferJobKind::UploadFile {
@@ -626,17 +634,16 @@ async fn execute_transfer(
         }
     };
 
-    let (direction, total_bytes, files_total, bytes_done) = jobs
-        .get(job_id)
-        .map(|j| {
-            (
-                j.direction.clone(),
-                j.total_bytes,
-                j.files_total,
-                j.bytes_transferred,
-            )
-        })
-        .unwrap_or((TransferDirection::Upload, 0, 0, 0));
+    let (direction, total_bytes, files_total, bytes_done) =
+        jobs.get(job_id)
+            .map_or((TransferDirection::Upload, 0, 0, 0), |j| {
+                (
+                    j.direction.clone(),
+                    j.total_bytes,
+                    j.files_total,
+                    j.bytes_transferred,
+                )
+            });
 
     match result {
         Ok(()) => {
@@ -881,9 +888,8 @@ async fn run_upload_dir(
             if cancel.is_cancelled() {
                 return Err(ScpError::TransferCancelled);
             }
-            let meta = match entry.metadata().await {
-                Ok(m) => m,
-                Err(_) => continue,
+            let Ok(meta) = entry.metadata().await else {
+                continue;
             };
             let entry_path = entry.path();
             if meta.is_dir() {

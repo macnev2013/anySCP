@@ -230,7 +230,7 @@ fn parse_t_payload(line: &str) -> Result<(u64, u64), ScpError> {
 /// Polls `cancel()` between chunks — returns `TransferCancelled` if it goes
 /// high.
 ///
-/// The callback receives the *cumulative* bytes_transferred so far so it
+/// The callback receives the *cumulative* `bytes_transferred` so far so it
 /// matches the existing SFTP progress shape.
 pub async fn stream_bytes<R, W, F, C>(
     reader: &mut R,
@@ -254,7 +254,9 @@ where
         if cancel() {
             return Err(ScpError::TransferCancelled);
         }
-        let want = (remaining as usize).min(chunk_size);
+        // If `remaining` does not fit in usize (32-bit targets) it is certainly
+        // larger than `chunk_size`, so a full chunk is wanted.
+        let want = usize::try_from(remaining).map_or(chunk_size, |r| r.min(chunk_size));
         let n = reader.read(&mut buf[..want]).await?;
         if n == 0 {
             return Err(ScpError::ProtocolError(format!(

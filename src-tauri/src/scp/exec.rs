@@ -341,7 +341,7 @@ async fn stat_ls(handle: SshHandle, path: &str) -> Result<Option<StatInfo>, ScpE
     listing::parse_ls_single(&stdout)
 }
 
-/// Whether a remote path exists. Used by deduplicate_name for copy/move.
+/// Whether a remote path exists. Used by `deduplicate_name` for copy/move.
 pub async fn exists(
     handle: Arc<Mutex<Handle<SshClientHandler>>>,
     path: &str,
@@ -425,7 +425,7 @@ async fn list_dir_native(
     }
 }
 
-/// Universal `ls -la`-based listing (the WinSCP approach). Used directly for
+/// Universal `ls -la`-based listing (the `WinSCP` approach). Used directly for
 /// [`Flavor::Posix`] and as the fallback for the other flavors.
 ///
 /// `ls` prints whatever entries it can even when some are unreadable, so a
@@ -527,7 +527,7 @@ async fn enumerate_tree_ls(handle: SshHandle, dir: &str) -> Result<Vec<TreeEntry
     Ok(tree)
 }
 
-/// Sum (total_bytes, file_count) under a remote directory in one walk.
+/// Sum (`total_bytes`, `file_count`) under a remote directory in one walk.
 pub async fn dir_stats(
     handle: SshHandle,
     flavor: Flavor,

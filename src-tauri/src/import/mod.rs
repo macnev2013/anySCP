@@ -88,10 +88,10 @@ pub fn parse_ssh_config(
         let params = config.query(alias);
 
         let hostname = params.host_name.as_deref().map(String::from).or_else(|| {
-            if !is_pattern {
-                Some(alias.clone())
-            } else {
+            if is_pattern {
                 None
+            } else {
+                Some(alias.clone())
             }
         });
 
@@ -115,7 +115,12 @@ pub fn parse_ssh_config(
             .filter(|jumps| !jumps.is_empty())
             .map(|jumps| jumps.join(","));
 
-        let keep_alive_interval = params.server_alive_interval.map(|d| d.as_secs() as u32);
+        // Saturate rather than wrap: an absurd ServerAliveInterval (> u32::MAX
+        // seconds) becomes the largest representable interval instead of a
+        // small, wrapped-around value.
+        let keep_alive_interval = params
+            .server_alive_interval
+            .map(|d| u32::try_from(d.as_secs()).unwrap_or(u32::MAX));
 
         // Check for duplicates
         let resolved_host = hostname.as_deref().unwrap_or(alias);
@@ -158,7 +163,7 @@ fn home_dir() -> String {
 }
 
 /// Extract Host alias names from config file by line scanning.
-/// ssh2-config doesn't expose a list_hosts() API.
+/// ssh2-config doesn't expose a `list_hosts()` API.
 fn extract_host_aliases(path: &Path) -> Result<Vec<String>, SshError> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| SshError::IoError(format!("Cannot read {}: {e}", path.display())))?;
@@ -208,5 +213,5 @@ fn resolve_key_path(path: &Path, home: &str) -> String {
     }
 
     // Relative path — resolve relative to ~/.ssh/
-    format!("{}/.ssh/{}", home, path_str)
+    format!("{home}/.ssh/{path_str}")
 }

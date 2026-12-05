@@ -242,11 +242,9 @@ pub async fn pf_stop_tunnel(
     rule_id: String,
     pf_manager: State<'_, Arc<PortForwardManager>>,
 ) -> Result<(), crate::types::SshError> {
-    let result = pf_manager.stop_tunnel(&rule_id);
-    if result.is_ok() {
-        crate::telemetry::capture("tunnel_stopped", serde_json::json!({}));
-    }
-    result
+    pf_manager.stop_tunnel(&rule_id);
+    crate::telemetry::capture("tunnel_stopped", serde_json::json!({}));
+    Ok(())
 }
 
 #[tauri::command]

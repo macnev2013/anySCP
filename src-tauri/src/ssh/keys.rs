@@ -163,7 +163,7 @@ pub fn convert_ppk_to_openssh(
     // Check if puttygen is available
     let which = std::process::Command::new("which").arg("puttygen").output();
 
-    if which.is_err() || !which.unwrap().status.success() {
+    if !which.is_ok_and(|o| o.status.success()) {
         return Err(SshError::KeyParseError(
             "PuTTY PPK key detected but 'puttygen' is not installed. \
              Install it with: brew install putty (macOS) or apt install putty-tools (Linux). \

@@ -143,6 +143,10 @@ impl S3TransferManager {
 
     /// Ensure the background worker loop is running. Called lazily on first enqueue.
     fn ensure_worker_spawned(&self) {
+        #[expect(
+            clippy::expect_used,
+            reason = "worker_rx is only held for a take(); a poisoned lock means a prior panic mid-spawn, and propagating that panic is the intended policy"
+        )]
         let mut guard = self.worker_rx.lock().expect("worker_rx mutex poisoned");
         if let Some(mut queue_rx) = guard.take() {
             let jobs = self.jobs.clone();
@@ -153,6 +157,10 @@ impl S3TransferManager {
 
             tokio::spawn(async move {
                 while let Some(job_id) = queue_rx.recv().await {
+                    #[expect(
+                        clippy::expect_used,
+                        reason = "the transfer semaphore is never closed, so acquire_owned cannot fail"
+                    )]
                     let permit = semaphore
                         .clone()
                         .acquire_owned()
@@ -177,6 +185,10 @@ impl S3TransferManager {
 
     // ─── Enqueue helpers ─────────────────────────────────────────────────────
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "milliseconds since the Unix epoch fit in u64 for the next ~584 million years"
+    )]
     fn unix_now_millis() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -214,10 +226,10 @@ impl S3TransferManager {
                 .await
                 .map_err(|e| S3Error::IoError(e.to_string()))?;
 
-            let name = local_path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
+            let name = local_path.file_name().map_or_else(
+                || "unknown".to_string(),
+                |n| n.to_string_lossy().to_string(),
+            );
 
             let transfer_id = uuid::Uuid::new_v4().to_string();
             let now = Self::unix_now_millis();
@@ -299,8 +311,7 @@ impl S3TransferManager {
         for key in keys {
             let name = std::path::Path::new(&key)
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| key.clone());
+                .map_or_else(|| key.clone(), |n| n.to_string_lossy().to_string());
             let local_path = local_dir.join(&name);
             let id = self
                 .queue_download_job(&bucket, &s3_session_id, key, local_path)
@@ -346,8 +357,7 @@ impl S3TransferManager {
     ) -> Result<String, S3Error> {
         let name = local_path
             .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| key.clone());
+            .map_or_else(|| key.clone(), |n| n.to_string_lossy().to_string());
 
         let transfer_id = uuid::Uuid::new_v4().to_string();
         let now = Self::unix_now_millis();
@@ -355,7 +365,12 @@ impl S3TransferManager {
 
         // Fetch the object size via HEAD.
         let size = match bucket.head_object(&key).await {
-            Ok((head, _)) => head.content_length.unwrap_or(0) as u64,
+            // A (malformed) negative Content-Length is treated as unknown (0),
+            // matching the HEAD-failure fallback, instead of wrapping to a huge u64.
+            Ok((head, _)) => head
+                .content_length
+                .and_then(|n| u64::try_from(n).ok())
+                .unwrap_or(0),
             Err(_) => 0,
         };
 
@@ -472,7 +487,7 @@ impl S3TransferManager {
 
 // ─── Local directory statistics ──────────────────────────────────────────────
 
-/// Recursively walk a local directory and return (total_bytes, file_count).
+/// Recursively walk a local directory and return (`total_bytes`, `file_count`).
 /// Uses canonical paths to detect and skip symlink cycles.
 async fn walk_local_dir_stats(path: &PathBuf) -> (u64, u32) {
     let mut visited = HashSet::new();
@@ -480,9 +495,8 @@ async fn walk_local_dir_stats(path: &PathBuf) -> (u64, u32) {
 }
 
 async fn walk_local_dir_inner(path: &PathBuf, visited: &mut HashSet<PathBuf>) -> (u64, u32) {
-    let canonical = match tokio::fs::canonicalize(path).await {
-        Ok(p) => p,
-        Err(_) => return (0, 0),
+    let Ok(canonical) = tokio::fs::canonicalize(path).await else {
+        return (0, 0);
     };
     if !visited.insert(canonical) {
         return (0, 0); // cycle detected
@@ -491,15 +505,13 @@ async fn walk_local_dir_inner(path: &PathBuf, visited: &mut HashSet<PathBuf>) ->
     let mut total_bytes: u64 = 0;
     let mut file_count: u32 = 0;
 
-    let mut read_dir = match tokio::fs::read_dir(path).await {
-        Ok(rd) => rd,
-        Err(_) => return (0, 0),
+    let Ok(mut read_dir) = tokio::fs::read_dir(path).await else {
+        return (0, 0);
     };
 
     while let Ok(Some(entry)) = read_dir.next_entry().await {
-        let meta = match entry.metadata().await {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(meta) = entry.metadata().await else {
+            continue;
         };
 
         if meta.is_dir() {
@@ -559,9 +571,8 @@ async fn execute_transfer(
     // Retrieve the bucket — bail with an error if the session is gone.
     let bucket = {
         let s3_session_id = {
-            let job = match jobs.get(job_id) {
-                Some(j) => j,
-                None => return,
+            let Some(job) = jobs.get(job_id) else {
+                return;
             };
             job.s3_session_id.clone()
         };
@@ -584,9 +595,8 @@ async fn execute_transfer(
 
     // Extract the kind descriptor without holding the DashMap lock across awaits.
     let (kind_desc, cancel_token) = {
-        let job = match jobs.get(job_id) {
-            Some(j) => j,
-            None => return,
+        let Some(job) = jobs.get(job_id) else {
+            return;
         };
         let cancel_token = job.cancel_token.clone();
         let desc = match &job.kind {
@@ -818,6 +828,10 @@ async fn run_upload_file(
         .map_err(|e| S3Error::IoError(format!("Cannot read {}: {e}", local_path.display())))?;
 
     if file_len < UPLOAD_CHUNK_SIZE as u64 {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "file_len < UPLOAD_CHUNK_SIZE (a usize) in this branch, so it fits in usize"
+        )]
         let mut data = Vec::with_capacity(file_len as usize);
         file.read_to_end(&mut data)
             .await
@@ -1024,7 +1038,7 @@ async fn run_download_file(
         .await
         .map_err(|e| S3Error::IoError(format!("Cannot create {}: {e}", local_path.display())))?;
 
-    let total_size = jobs.get(job_id).map(|j| j.total_bytes).unwrap_or(0);
+    let total_size = jobs.get(job_id).map_or(0, |j| j.total_bytes);
 
     let download_result: Result<(), S3Error> = async {
         if total_size == 0 {

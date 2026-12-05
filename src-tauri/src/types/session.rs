@@ -86,7 +86,7 @@ pub struct HostConfig {
     pub default_shell: Option<String>,
     /// Command to execute after the shell is ready.
     pub startup_command: Option<String>,
-    /// Resolved ProxyJump / bastion host to tunnel this connection through.
+    /// Resolved `ProxyJump` / bastion host to tunnel this connection through.
     ///
     /// When present, the connection is established by first opening an SSH
     /// session to this jump host and then tunnelling a `direct-tcpip` channel

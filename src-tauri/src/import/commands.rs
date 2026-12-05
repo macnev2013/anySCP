@@ -33,7 +33,7 @@ pub async fn import_parse_ssh_config(
     .map_err(|e| SshError::IoError(format!("task panicked: {e}")))?
 }
 
-/// Save selected SSH config entries as SavedHosts.
+/// Save selected SSH config entries as `SavedHosts`.
 #[tauri::command]
 #[instrument(skip(db))]
 pub async fn import_save_ssh_hosts(
@@ -122,10 +122,9 @@ pub async fn import_save_ssh_hosts(
                 continue;
             };
             match db.set_proxy_jump_host_validated(&host_id, &jump_id) {
-                Ok(()) => {}
                 // A self-reference / cycle is an expected best-effort skip; only
                 // surface genuine write failures so they aren't silently lost.
-                Err(DbError::Validation(_)) => {}
+                Ok(()) | Err(DbError::Validation(_)) => {}
                 Err(e) => errors.push(format!("{alias}: tunnel link not created: {e}")),
             }
         }
@@ -153,7 +152,7 @@ fn timestamp_now() -> String {
 
 /// Resolve a single-hop `ProxyJump` directive value to a saved-host id.
 ///
-/// SSH config ProxyJump values come in several shapes: a bare `Host` alias
+/// SSH config `ProxyJump` values come in several shapes: a bare `Host` alias
 /// (`database`), `user@host`, or `user@host:port`. Resolution order:
 ///
 ///   1. an exact alias match among the just-imported hosts (this run) — first on
@@ -212,7 +211,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    /// Minimal SavedHost for resolution tests (only id/label/host are consulted).
+    /// Minimal `SavedHost` for resolution tests (only id/label/host are consulted).
     fn host(id: &str, label: &str, hostname: &str) -> SavedHost {
         SavedHost {
             id: id.to_string(),

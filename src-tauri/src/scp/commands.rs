@@ -258,10 +258,10 @@ pub async fn scp_move_entries(
     let mut new_paths = Vec::with_capacity(source_paths.len());
 
     for source in &source_paths {
-        let name = std::path::Path::new(source)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
+        let name = std::path::Path::new(source).file_name().map_or_else(
+            || "unknown".to_string(),
+            |n| n.to_string_lossy().to_string(),
+        );
 
         // Prevent moving a directory into itself.
         if target_dir.starts_with(source.as_str()) && source.contains('/') {
@@ -295,10 +295,10 @@ pub async fn scp_copy_entries(
     let mut new_paths = Vec::with_capacity(source_paths.len());
 
     for source in &source_paths {
-        let name = std::path::Path::new(source)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
+        let name = std::path::Path::new(source).file_name().map_or_else(
+            || "unknown".to_string(),
+            |n| n.to_string_lossy().to_string(),
+        );
 
         let deduped = exec::deduplicate_name(handle.clone(), &target_dir, &name).await?;
         let dest = join_remote(&target_dir, &deduped);
@@ -338,8 +338,7 @@ pub async fn scp_download(
     tokio::spawn(async move {
         let file_name = std::path::Path::new(&remote_path)
             .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| remote_path.clone());
+            .map_or_else(|| remote_path.clone(), |n| n.to_string_lossy().to_string());
 
         let result = transfer::download_file(
             handle,
@@ -396,8 +395,7 @@ pub async fn scp_upload(
     tokio::spawn(async move {
         let file_name = std::path::Path::new(&local_path)
             .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| local_path.clone());
+            .map_or_else(|| local_path.clone(), |n| n.to_string_lossy().to_string());
 
         // Ensure the remote parent dir exists before the sink starts.
         let parent = std::path::Path::new(&remote_path)
@@ -471,8 +469,7 @@ pub async fn scp_edit_external(
 
     let file_name = std::path::Path::new(&remote_path)
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "file".to_string());
+        .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().to_string());
 
     // Stage under a per-remote-file subdir so two files sharing a basename
     // (e.g. a/compose.yml and b/compose.yml) don't clobber each other (#76).
@@ -513,6 +510,10 @@ pub async fn scp_edit_external(
         use std::sync::mpsc;
 
         let (tx, rx) = mpsc::channel::<Event>();
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the watcher cannot be created only this background re-upload task ends, which is the intended policy"
+        )]
         let mut watcher = notify::RecommendedWatcher::new(
             move |res: Result<Event, notify::Error>| {
                 if let Ok(event) = res {
@@ -522,6 +523,10 @@ pub async fn scp_edit_external(
             Config::default(),
         )
         .expect("Failed to create file watcher");
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a detached spawn_blocking task; if the file cannot be watched only this background re-upload task ends, which is the intended policy"
+        )]
         watcher
             .watch(&local_path_bg, RecursiveMode::NonRecursive)
             .expect("Failed to watch file");

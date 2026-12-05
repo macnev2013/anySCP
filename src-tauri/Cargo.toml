@@ -5,7 +5,6 @@ description = "A modern desktop client for SSH, SFTP, and S3"
 authors = ["Nevil Macwan <macnev2013@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/macnev2013/anySCP"
-homepage = "https://github.com/macnev2013/anySCP"
 edition = "2021"
 
 [lib]
@@ -99,3 +98,41 @@ dirs = "6"
 [dev-dependencies]
 tempfile = "3"
 
+
+# ─── Lint policy ──────────────────────────────────────────────────────────────
+# GUARDRAIL: changes here need human approval (docs/engineering/REVIEW.md).
+# CI runs `cargo clippy --all-targets -- -D warnings`, so every `warn` below is a
+# hard failure. Tests may unwrap/expect/panic/print (see clippy.toml).
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+unreachable_pub = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+# Crash-prone or debugging leftovers in production code.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+# Correctness of numeric conversions (SFTP/S3 offsets and sizes are u64).
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_lossless = "warn"
+# Clarity and needless work.
+redundant_clone = "warn"
+implicit_clone = "warn"
+large_futures = "warn"
+manual_let_else = "warn"
+map_unwrap_or = "warn"
+match_same_arms = "warn"
+if_not_else = "warn"
+items_after_statements = "warn"
+semicolon_if_nothing_returned = "warn"
+uninlined_format_args = "warn"
+unnecessary_wraps = "warn"
+doc_markdown = "warn"

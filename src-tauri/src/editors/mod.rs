@@ -366,9 +366,8 @@ fn which_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
 
 #[cfg(target_os = "windows")]
 fn which_windows(bin: &str) -> Option<PathBuf> {
-    let dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let dirs: Vec<PathBuf> =
+        std::env::var_os("PATH").map_or_default(|p| std::env::split_paths(&p).collect());
     which_in(&dirs, bin)
 }
 

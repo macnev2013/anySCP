@@ -26,8 +26,8 @@ pub enum DbError {
     Validation(String),
 }
 
-/// Serialize DbError as `{ kind, message }` so the frontend can pattern-match
-/// on the `kind` discriminant — mirrors the SshError pattern.
+/// Serialize `DbError` as `{ kind, message }` so the frontend can pattern-match
+/// on the `kind` discriminant — mirrors the `SshError` pattern.
 impl Serialize for DbError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -157,9 +157,9 @@ pub struct SavedHost {
     // Connection behaviour
     /// Shell command to execute automatically after the shell opens.
     pub startup_command: Option<String>,
-    /// ProxyJump / bastion host in `user@host:port` form.
+    /// `ProxyJump` / bastion host in `user@host:port` form.
     pub proxy_jump: Option<String>,
-    /// Id of another saved host to tunnel through (ProxyJump). When set, the
+    /// Id of another saved host to tunnel through (`ProxyJump`). When set, the
     /// connection is established by first opening an SSH session to this jump
     /// host and tunnelling a `direct-tcpip` channel to the target. Takes
     /// precedence over the free-text `proxy_jump` field above.
@@ -601,7 +601,7 @@ impl HostDb {
     /// Upsert a host record.  If a row with the same `id` already exists it
     /// is fully replaced; `created_at` is preserved by the caller-supplied value.
     ///
-    /// This is the raw write with no ProxyJump validation — use
+    /// This is the raw write with no `ProxyJump` validation — use
     /// [`save_host_validated`](Self::save_host_validated) for the user-facing save
     /// path that must reject cycles. This variant is retained for callers that
     /// either don't set `proxy_jump_host_id` (e.g. the first pass of an import) or
@@ -616,7 +616,7 @@ impl HostDb {
         Ok(())
     }
 
-    /// Upsert a host, atomically rejecting ProxyJump configurations that would
+    /// Upsert a host, atomically rejecting `ProxyJump` configurations that would
     /// form a cycle (`A → B → A`), a self-reference (`A → A`), or point at a
     /// non-existent tunnel host. The chain walk and the write share a single
     /// `IMMEDIATE` transaction so a concurrent writer cannot slip a cycle in
@@ -634,7 +634,7 @@ impl HostDb {
         Ok(())
     }
 
-    /// Walk the ProxyJump chain starting at `proxy` (the proposed
+    /// Walk the `ProxyJump` chain starting at `proxy` (the proposed
     /// `proxy_jump_host_id` for `host_id`) and reject self-references, cycles, and
     /// dangling immediate targets. Operates on a single connection/transaction so
     /// it can be composed atomically with a write. The walk is bounded so a
@@ -784,6 +784,10 @@ impl HostDb {
                 id: row.get(0)?,
                 label: row.get(1)?,
                 host: row.get(2)?,
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the hosts.port column is only ever written from a u16 SavedHost::port"
+                )]
                 port: row.get::<_, u32>(3)? as u16,
                 username: row.get(4)?,
                 auth_type: row.get(5)?,
@@ -875,6 +879,10 @@ impl HostDb {
                 id: row.get(0)?,
                 label: row.get(1)?,
                 host: row.get(2)?,
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the hosts.port column is only ever written from a u16 SavedHost::port"
+                )]
                 port: row.get::<_, u32>(3)? as u16,
                 username: row.get(4)?,
                 auth_type: row.get(5)?,
@@ -996,6 +1004,10 @@ impl HostDb {
                 host_id: row.get(0)?,
                 host_label: row.get(1)?,
                 host: row.get(2)?,
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the hosts.port column is only ever written from a u16 SavedHost::port"
+                )]
                 port: row.get::<_, u32>(3)? as u16,
                 username: row.get(4)?,
                 connected_at: row.get(5)?,
@@ -1061,6 +1073,10 @@ impl HostDb {
             host_id: row.get(1)?,
             host_label: row.get(2)?,
             host: row.get(3)?,
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the hosts.port column is only ever written from a u16 SavedHost::port"
+            )]
             port: row.get::<_, u32>(4)? as u16,
             username: row.get(5)?,
             connected_at: row.get(6)?,
@@ -1284,7 +1300,7 @@ impl HostDb {
                 snippet.folder_id,
                 snippet.tags,
                 snippet.variables,
-                snippet.is_dangerous as i32,
+                i32::from(snippet.is_dangerous),
                 snippet.use_count,
                 snippet.last_used_at,
                 snippet.sort_order,
@@ -1439,7 +1455,7 @@ impl HostDb {
         // Build FTS5 prefix query: "git log" → "git* log*"
         let fts_query = query
             .split_whitespace()
-            .map(|w| format!("{}*", w))
+            .map(|w| format!("{w}*"))
             .collect::<Vec<_>>()
             .join(" ");
 
@@ -1619,7 +1635,7 @@ impl HostDb {
         conn.execute(
             "INSERT INTO port_forwarding_rules (id, host_id, label, description, forward_type, bind_address, local_port, remote_host, remote_port, auto_start)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![id, host_id, label, description, forward_type, bind_address, local_port as i64, remote_host, remote_port as i64, auto_start as i32],
+            params![id, host_id, label, description, forward_type, bind_address, i64::from(local_port), remote_host, i64::from(remote_port), i32::from(auto_start)],
         )?;
         Ok(())
     }
@@ -1642,7 +1658,7 @@ impl HostDb {
             .map_err(|e| DbError::InitError(format!("db lock poisoned: {e}")))?;
         let affected = conn.execute(
             "UPDATE port_forwarding_rules SET label=?2, description=?3, bind_address=?4, local_port=?5, remote_host=?6, remote_port=?7, auto_start=?8, updated_at=datetime('now') WHERE id=?1",
-            params![id, label, description, bind_address, local_port as i64, remote_host, remote_port as i64, auto_start as i32],
+            params![id, label, description, bind_address, i64::from(local_port), remote_host, i64::from(remote_port), i32::from(auto_start)],
         )?;
         if affected == 0 {
             return Err(DbError::NotFound(id.to_string()));
@@ -1650,7 +1666,7 @@ impl HostDb {
         Ok(())
     }
 
-    /// Update last_used_at timestamp for a rule.
+    /// Update `last_used_at` timestamp for a rule.
     pub fn touch_pf_rule(&self, id: &str) -> Result<(), DbError> {
         let conn = self
             .conn
@@ -1707,14 +1723,28 @@ impl HostDb {
             label: row.get(2)?,
             forward_type: crate::portforward::ForwardType::from_str(&row.get::<_, String>(3)?),
             bind_address: row.get(4)?,
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "local_port is only ever written as i64::from(u32), so it is a non-negative value that fits in u32"
+            )]
             local_port: row.get::<_, i64>(5)? as u32,
             remote_host: row.get(6)?,
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "remote_port is only ever written as i64::from(u32), so it is a non-negative value that fits in u32"
+            )]
             remote_port: row.get::<_, i64>(7)? as u32,
             auto_start: row.get::<_, i32>(8)? != 0,
             enabled: row.get::<_, i32>(9)? != 0,
             created_at: row.get(10)?,
             description: row.get(11)?,
             last_used_at: row.get(12)?,
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "total_bytes is a byte counter that defaults to 0 and is never written negative"
+            )]
             total_bytes: row.get::<_, i64>(13).unwrap_or(0) as u64,
         })
     }
@@ -1745,7 +1775,7 @@ impl HostDb {
         conn.execute(
             "INSERT OR REPLACE INTO s3_connections (id, label, provider, region, endpoint, bucket, path_style, group_id, color, environment, notes, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, datetime('now'))",
-            params![id, label, provider, region, endpoint, bucket, path_style as i32, group_id, color, environment, notes],
+            params![id, label, provider, region, endpoint, bucket, i32::from(path_style), group_id, color, environment, notes],
         )?;
         Ok(())
     }
@@ -2081,7 +2111,7 @@ fn private_temp_dir(prefix: &str) -> Result<std::path::PathBuf, DbError> {
 mod tests {
     use super::*;
 
-    /// Create a HostDb in an isolated temp directory.  Returns the db and the
+    /// Create a `HostDb` in an isolated temp directory.  Returns the db and the
     /// path so the caller can keep the directory alive for the test duration.
     fn test_db() -> (HostDb, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("anyscp_test_{}", uuid::Uuid::new_v4()));

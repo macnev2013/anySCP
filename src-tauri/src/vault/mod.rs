@@ -270,7 +270,7 @@ mod tests {
         });
     }
 
-    /// A unique per-test host_id prevents keychain collisions when tests run
+    /// A unique per-test `host_id` prevents keychain collisions when tests run
     /// in parallel.  The credential is deleted in a `Drop`-style guard so the
     /// store is left clean regardless of whether the test passes.
     struct KeychainGuard(String);
@@ -318,7 +318,7 @@ mod tests {
         let retrieved = get_credential(&id).expect("get");
         match retrieved {
             StoredCredential::KeyPassphrase { passphrase } => {
-                assert_eq!(passphrase, "super-secret")
+                assert_eq!(passphrase, "super-secret");
             }
             other => panic!("unexpected variant: {other:?}"),
         }

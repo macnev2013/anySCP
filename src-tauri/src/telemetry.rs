@@ -1,6 +1,6 @@
-//! Non-blocking PostHog telemetry.
+//! Non-blocking `PostHog` telemetry.
 //!
-//! All events are fire-and-forget.  If PostHog is unreachable, events are
+//! All events are fire-and-forget.  If `PostHog` is unreachable, events are
 //! silently dropped.  No PII is ever sent — only safe metadata such as auth
 //! type strings, provider names, and counters.
 
@@ -35,6 +35,10 @@ pub fn init() {
     // Spawn on a dedicated background thread with its own runtime
     // so we don't depend on Tauri's async runtime being active yet.
     std::thread::spawn(move || {
+        #[expect(
+            clippy::expect_used,
+            reason = "runs on a dedicated telemetry thread; if its runtime cannot be built only that thread panics and telemetry is disabled, the app keeps running"
+        )]
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -58,7 +62,7 @@ pub fn init() {
                 });
 
                 let _ = client
-                    .post(format!("{}/capture/", POSTHOG_HOST))
+                    .post(format!("{POSTHOG_HOST}/capture/"))
                     .json(&body)
                     .send()
                     .await;

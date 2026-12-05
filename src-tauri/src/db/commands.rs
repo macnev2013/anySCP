@@ -11,7 +11,7 @@ use super::{
 
 /// Persist (insert or update) a host entry.
 ///
-/// ProxyJump cycles, self-references, and dangling tunnel-host targets are
+/// `ProxyJump` cycles, self-references, and dangling tunnel-host targets are
 /// rejected atomically with the write inside [`HostDb::save_host_validated`].
 #[tauri::command]
 #[instrument(skip(state), fields(id = %host.id))]
@@ -173,7 +173,7 @@ pub async fn reorder_groups(
         .map_err(|e| DbError::InitError(format!("task panicked: {e}")))?
 }
 
-/// Return all host groups, ordered by sort_order then name.
+/// Return all host groups, ordered by `sort_order` then name.
 #[tauri::command]
 #[instrument(skip(state))]
 pub async fn list_groups(state: State<'_, Arc<HostDb>>) -> Result<Vec<HostGroup>, DbError> {

@@ -184,8 +184,16 @@ fn seal(password: &str, plaintext: &[u8], compression: u8) -> Result<Vec<u8>, Ba
     header.extend_from_slice(&ARGON2_T.to_le_bytes());
     header.extend_from_slice(&ARGON2_P.to_le_bytes());
     header.push(compression);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "SALT_LEN is the constant 16, which fits in u8"
+    )]
     header.push(SALT_LEN as u8);
     header.extend_from_slice(&salt);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "NONCE_LEN is the constant 12, which fits in u8"
+    )]
     header.push(NONCE_LEN as u8);
     header.extend_from_slice(&nonce);
 
@@ -240,12 +248,14 @@ fn gunzip(data: &[u8]) -> Result<Vec<u8>, BackupError> {
     Ok(out)
 }
 
-fn encode_frame(creds_json: &[u8], db: &[u8]) -> Vec<u8> {
+fn encode_frame(creds_json: &[u8], db: &[u8]) -> Result<Vec<u8>, BackupError> {
+    let creds_len = u32::try_from(creds_json.len())
+        .map_err(|_| BackupError::Format("credentials payload exceeds 4 GiB".into()))?;
     let mut frame = Vec::with_capacity(4 + creds_json.len() + db.len());
-    frame.extend_from_slice(&(creds_json.len() as u32).to_le_bytes());
+    frame.extend_from_slice(&creds_len.to_le_bytes());
     frame.extend_from_slice(creds_json);
     frame.extend_from_slice(db);
-    frame
+    Ok(frame)
 }
 
 /// Split a frame back into `(creds_json, db_bytes)`.
@@ -333,7 +343,7 @@ pub fn build_backup(db: &HostDb, password: &str) -> Result<Vec<u8>, BackupError>
 
     let creds_json =
         serde_json::to_vec(&credentials).map_err(|e| BackupError::Crypto(e.to_string()))?;
-    let frame = encode_frame(&creds_json, &db_bytes);
+    let frame = encode_frame(&creds_json, &db_bytes)?;
     let compressed = gzip(&frame)?;
     seal(password, &compressed, COMPRESSION_GZIP)
 }
@@ -454,7 +464,7 @@ mod tests {
     fn frame_roundtrips() {
         let creds = br#"{"host-1":{"type":"Password","password":"x"}}"#;
         let db = &[0u8, 1, 2, 3, 255, 254];
-        let frame = encode_frame(creds, db);
+        let frame = encode_frame(creds, db).expect("encode");
         let (c, d) = decode_frame(&frame).expect("decode");
         assert_eq!(c, creds);
         assert_eq!(d, db);
@@ -462,7 +472,7 @@ mod tests {
 
     #[test]
     fn frame_empty_db() {
-        let frame = encode_frame(b"{}", &[]);
+        let frame = encode_frame(b"{}", &[]).expect("encode");
         let (c, d) = decode_frame(&frame).expect("decode");
         assert_eq!(c, b"{}");
         assert!(d.is_empty());

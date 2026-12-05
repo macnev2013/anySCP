@@ -117,7 +117,7 @@ pub async fn inspect_ssh_key(path: String) -> Result<SshKeyInfo, SshError> {
 
 /// Check whether a saved host is reachable without opening a terminal.
 ///
-/// The full [`HostConfig`] is resolved first (including any ProxyJump chain and
+/// The full [`HostConfig`] is resolved first (including any `ProxyJump` chain and
 /// the credentials needed to authenticate the jump host), then delegated to
 /// [`probe_host_health`]. For a direct host, target authentication is
 /// intentionally skipped, so a `Reachable` result only means the endpoint speaks
@@ -141,7 +141,7 @@ pub async fn ssh_health_check_saved_host(
     Ok(probe_host_health(&config).await)
 }
 
-/// Probe a saved host's reachability, routing through its ProxyJump host when one
+/// Probe a saved host's reachability, routing through its `ProxyJump` host when one
 /// is configured. A direct host is probed straight against `host:port`; a
 /// tunnelled host is reached by connecting + authenticating to the jump host and
 /// opening a `direct-tcpip` channel to the target (mirroring how a real
@@ -162,6 +162,10 @@ async fn probe_host_health(config: &HostConfig) -> HostHealthCheckResult {
 /// handshake, so a reachable host is connected to only once.
 async fn probe_direct(host: &str, port: u16) -> HostHealthCheckResult {
     let started = Instant::now();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "elapsed milliseconds of a short, timeout-bounded health-check probe are far below u64::MAX"
+    )]
     let elapsed_ms = || started.elapsed().as_millis() as u64;
 
     // ── DNS + TCP ────────────────────────────────────────────────────────
@@ -222,6 +226,10 @@ async fn probe_direct(host: &str, port: u16) -> HostHealthCheckResult {
 /// tunnel to the target maps to `PortClosed`.
 async fn probe_via_jump(target: &HostConfig, jump: &HostConfig) -> HostHealthCheckResult {
     let started = Instant::now();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "elapsed milliseconds of a short, timeout-bounded health-check probe are far below u64::MAX"
+    )]
     let elapsed_ms = || started.elapsed().as_millis() as u64;
     // Throwaway config: no keepalive/inactivity timeout needed for a one-shot probe.
     let russh_config = Arc::new(client::Config::default());
@@ -261,7 +269,7 @@ async fn probe_via_jump(target: &HostConfig, jump: &HostConfig) -> HostHealthChe
         HEALTH_CHECK_TIMEOUT,
         jump_handle.channel_open_direct_tcpip(
             target.host.clone(),
-            target.port as u32,
+            u32::from(target.port),
             "127.0.0.1".to_string(),
             0,
         ),
@@ -335,14 +343,18 @@ async fn probe_via_jump(target: &HostConfig, jump: &HostConfig) -> HostHealthChe
 }
 
 /// Resolve `host:port` and open a TCP connection, returning the connected stream.
-/// On failure returns a ready-made [`HostHealthCheckResult`] (DnsFailed or
-/// PortClosed). The TCP stage shares a single `HEALTH_CHECK_TIMEOUT` budget
+/// On failure returns a ready-made [`HostHealthCheckResult`] (`DnsFailed` or
+/// `PortClosed`). The TCP stage shares a single `HEALTH_CHECK_TIMEOUT` budget
 /// (measured from `started`) across all resolved addresses.
 async fn resolve_and_connect_tcp(
     host: &str,
     port: u16,
     started: Instant,
 ) -> Result<TcpStream, HostHealthCheckResult> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "elapsed milliseconds of a short, timeout-bounded health-check probe are far below u64::MAX"
+    )]
     let elapsed_ms = || started.elapsed().as_millis() as u64;
     let addr = format!("{host}:{port}");
 
@@ -393,9 +405,10 @@ async fn resolve_and_connect_tcp(
 
     Err(HostHealthCheckResult {
         status: HostHealthStatus::PortClosed,
-        message: tcp_error
-            .map(|e| format!("TCP port is not reachable: {e}"))
-            .unwrap_or_else(|| "TCP port is not reachable".to_string()),
+        message: tcp_error.map_or_else(
+            || "TCP port is not reachable".to_string(),
+            |e| format!("TCP port is not reachable: {e}"),
+        ),
         latency_ms: Some(elapsed_ms()),
     })
 }
@@ -420,7 +433,7 @@ mod tests {
     }
 
     /// Binding an ephemeral port then dropping the listener yields a port that is
-    /// guaranteed closed, so the TCP stage must report PortClosed.
+    /// guaranteed closed, so the TCP stage must report `PortClosed`.
     #[tokio::test]
     async fn probe_reports_port_closed_for_closed_port() {
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -439,7 +452,7 @@ mod tests {
         assert!(result.latency_ms.is_some());
     }
 
-    /// Build a minimal direct HostConfig for probe tests.
+    /// Build a minimal direct `HostConfig` for probe tests.
     fn cfg(host: &str, port: u16) -> HostConfig {
         HostConfig {
             host: host.to_string(),
@@ -565,7 +578,7 @@ pub async fn connect_saved_host(
     Ok(session_id)
 }
 
-/// Short label for an AuthMethod variant, used for telemetry only.
+/// Short label for an `AuthMethod` variant, used for telemetry only.
 fn auth_method_label(auth: &AuthMethod) -> &'static str {
     match auth {
         AuthMethod::Password { .. } => "password",
@@ -574,9 +587,9 @@ fn auth_method_label(auth: &AuthMethod) -> &'static str {
     }
 }
 
-/// Resolve the AuthMethod for a saved host, pulling secrets from the keychain.
+/// Resolve the `AuthMethod` for a saved host, pulling secrets from the keychain.
 /// An empty password / absent passphrase means the keychain entry is missing;
-/// the SSH handshake then fails with AuthenticationFailed rather than a vault
+/// the SSH handshake then fails with `AuthenticationFailed` rather than a vault
 /// error.
 fn resolve_auth_method(host_id: &str, auth_type: &str, key_path: Option<String>) -> AuthMethod {
     match auth_type {
@@ -602,9 +615,9 @@ fn resolve_auth_method(host_id: &str, auth_type: &str, key_path: Option<String>)
 }
 
 /// Recursively build a [`HostConfig`] for a saved host, including its
-/// credentials and its full ProxyJump chain (`jump_host`). Runs entirely
+/// credentials and its full `ProxyJump` chain (`jump_host`). Runs entirely
 /// synchronously (DB + keychain only) so it can be called inside a single
-/// `spawn_blocking`. `visited` guards against cyclic ProxyJump references.
+/// `spawn_blocking`. `visited` guards against cyclic `ProxyJump` references.
 ///
 /// A missing jump host surfaces as a clear `"tunnel host ... not found"` error
 /// rather than the generic not-found message used for the top-level host.

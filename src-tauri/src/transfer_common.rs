@@ -26,7 +26,9 @@ pub fn eta_secs(speed_bps: u64, total_bytes: u64, bytes_transferred: u64) -> Opt
 
 pub fn apply_concurrency(semaphore: &Semaphore, max_concurrent: &AtomicU32, n: u32) {
     let old = max_concurrent.swap(n, Ordering::SeqCst);
-    let current = semaphore.available_permits() as u32;
+    // Permits never exceed a u32 `max_concurrent`; saturate rather than wrap
+    // if that ever stopped holding.
+    let current = u32::try_from(semaphore.available_permits()).unwrap_or(u32::MAX);
     match n.cmp(&old) {
         std::cmp::Ordering::Greater => semaphore.add_permits((n - old) as usize),
         std::cmp::Ordering::Less => {
@@ -65,12 +67,26 @@ pub fn record_progress<T: ProgressFields>(job: &mut T, new_bytes: u64) -> bool {
         } else {
             EMA_ALPHA * sample_bps + (1.0 - EMA_ALPHA) * prev_bps
         };
-        *job.speed_bps() = smoothed.round() as u64;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "smoothed is a finite, non-negative bytes/sec estimate (non-negative byte counts over secs >= 0.001); f64-to-u64 `as` saturates anyway"
+        )]
+        {
+            *job.speed_bps() = smoothed.round() as u64;
+        }
         *job.speed_window_bytes() = 0;
         *job.speed_window_start() = Instant::now();
     } else if *job.speed_bps() == 0 && window_elapsed.as_millis() > 200 {
         let secs = window_elapsed.as_secs_f64().max(0.001);
-        *job.speed_bps() = (*job.speed_window_bytes() as f64 / secs) as u64;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a non-negative byte count over secs >= 0.001 is a finite, non-negative rate; f64-to-u64 `as` saturates anyway"
+        )]
+        {
+            *job.speed_bps() = (*job.speed_window_bytes() as f64 / secs) as u64;
+        }
     }
 
     if job.last_emit().elapsed() >= EMIT_THROTTLE {
@@ -90,6 +106,10 @@ pub fn record_finished<T: FinishedStatus>(
     finished_order: &Mutex<VecDeque<String>>,
     job_id: &str,
 ) {
+    #[expect(
+        clippy::expect_used,
+        reason = "a poisoned finished_order lock means another thread panicked mid-update; propagating that panic is the intended policy"
+    )]
     let mut order = finished_order
         .lock()
         .expect("finished_order mutex poisoned");
@@ -233,7 +253,7 @@ mod tests {
 
     /// Deadlock watchdog: `record_finished` re-enters the map (get + remove of
     /// evicted ids), so it must never itself hold a guard across that access,
-    /// and callers must drop theirs first (see set_job_status). Two shards is
+    /// and callers must drop theirs first (see `set_job_status`). Two shards is
     /// dashmap's minimum; a same-key re-entrant guard deadlocks regardless of
     /// shard count, and the watchdog turns that hang into a test failure.
     #[test]

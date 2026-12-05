@@ -167,6 +167,10 @@ impl TransferManager {
 
     /// Ensure the background worker loop is running. Called lazily on first enqueue.
     fn ensure_worker_spawned(&self) {
+        #[expect(
+            clippy::expect_used,
+            reason = "worker_rx is only held for a take(); a poisoned lock means a prior panic mid-spawn, and propagating that panic is the intended policy"
+        )]
         let mut guard = self.worker_rx.lock().expect("worker_rx mutex poisoned");
         if let Some(mut queue_rx) = guard.take() {
             let jobs = self.jobs.clone();
@@ -177,6 +181,10 @@ impl TransferManager {
 
             tokio::spawn(async move {
                 while let Some(job_id) = queue_rx.recv().await {
+                    #[expect(
+                        clippy::expect_used,
+                        reason = "the transfer semaphore is never closed, so acquire_owned cannot fail"
+                    )]
                     let permit = semaphore
                         .clone()
                         .acquire_owned()
@@ -207,6 +215,10 @@ impl TransferManager {
 
     // ─── Enqueue helpers ─────────────────────────────────────────────────────
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "milliseconds since the Unix epoch fit in u64 for the next ~584 million years"
+    )]
     fn unix_now_millis() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -244,10 +256,10 @@ impl TransferManager {
                 .await
                 .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
 
-            let name = local_path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
+            let name = local_path.file_name().map_or_else(
+                || "unknown".to_string(),
+                |n| n.to_string_lossy().to_string(),
+            );
 
             let transfer_id = uuid::Uuid::new_v4().to_string();
             let now = Self::unix_now_millis();
@@ -327,10 +339,10 @@ impl TransferManager {
         let mut ids = Vec::with_capacity(remote_paths.len());
 
         for remote_path in remote_paths {
-            let name = std::path::Path::new(&remote_path)
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
+            let name = std::path::Path::new(&remote_path).file_name().map_or_else(
+                || "unknown".to_string(),
+                |n| n.to_string_lossy().to_string(),
+            );
 
             let transfer_id = uuid::Uuid::new_v4().to_string();
             let now = Self::unix_now_millis();
@@ -573,7 +585,7 @@ fn classify_resolved(
     }
 }
 
-/// Recursively walk a remote directory and return (total_bytes, file_count).
+/// Recursively walk a remote directory and return (`total_bytes`, `file_count`).
 /// Tracks visited paths to prevent infinite loops from symlink cycles.
 async fn walk_remote_dir_stats(
     sftp_arc: &Arc<tokio::sync::Mutex<russh_sftp::client::SftpSession>>,
@@ -642,7 +654,7 @@ async fn walk_remote_dir_inner(
 
 // ─── Local directory statistics ──────────────────────────────────────────────
 
-/// Recursively walk a local directory and return (total_bytes, file_count).
+/// Recursively walk a local directory and return (`total_bytes`, `file_count`).
 /// Uses canonical paths to detect and skip symlink cycles.
 async fn walk_local_dir_stats(path: &PathBuf) -> (u64, u32) {
     let mut visited = HashSet::new();
@@ -651,9 +663,8 @@ async fn walk_local_dir_stats(path: &PathBuf) -> (u64, u32) {
 
 async fn walk_local_dir_inner(path: &PathBuf, visited: &mut HashSet<PathBuf>) -> (u64, u32) {
     // Canonicalize to resolve symlinks and detect cycles
-    let canonical = match tokio::fs::canonicalize(path).await {
-        Ok(p) => p,
-        Err(_) => return (0, 0),
+    let Ok(canonical) = tokio::fs::canonicalize(path).await else {
+        return (0, 0);
     };
     if !visited.insert(canonical) {
         return (0, 0); // cycle detected
@@ -662,15 +673,13 @@ async fn walk_local_dir_inner(path: &PathBuf, visited: &mut HashSet<PathBuf>) ->
     let mut total_bytes: u64 = 0;
     let mut file_count: u32 = 0;
 
-    let mut read_dir = match tokio::fs::read_dir(path).await {
-        Ok(rd) => rd,
-        Err(_) => return (0, 0),
+    let Ok(mut read_dir) = tokio::fs::read_dir(path).await else {
+        return (0, 0);
     };
 
     while let Ok(Some(entry)) = read_dir.next_entry().await {
-        let meta = match entry.metadata().await {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(meta) = entry.metadata().await else {
+            continue;
         };
 
         if meta.is_dir() {
@@ -730,9 +739,8 @@ async fn execute_transfer(
     // Retrieve the SFTP session arc — bail with an error if the session is gone.
     let sftp_arc = {
         let sftp_session_id = {
-            let job = match jobs.get(job_id) {
-                Some(j) => j,
-                None => return,
+            let Some(job) = jobs.get(job_id) else {
+                return;
             };
             job.sftp_session_id.clone()
         };
@@ -756,9 +764,8 @@ async fn execute_transfer(
     // We need to move the job *kind* out to avoid holding the DashMap lock
     // across await points. We reconstruct a temporary descriptor.
     let (kind_desc, cancel_token) = {
-        let job = match jobs.get(job_id) {
-            Some(j) => j,
-            None => return,
+        let Some(job) = jobs.get(job_id) else {
+            return;
         };
         // We can't move out of the DashMap ref, so we clone what we need.
         let cancel_token = job.cancel_token.clone();
@@ -1288,7 +1295,9 @@ where
         if cancel_token.is_cancelled() {
             return Err(SftpError::TransferCancelled);
         }
-        let want = buf.len().min(remaining as usize);
+        // If `remaining` does not fit in usize (32-bit targets) it is certainly
+        // larger than the buffer, so a full buffer is wanted.
+        let want = usize::try_from(remaining).map_or(buf.len(), |r| buf.len().min(r));
         let n = local
             .read(&mut buf[..want])
             .await
@@ -1719,7 +1728,10 @@ mod tests {
     fn plan_regions_depth_scales_with_size_up_to_pipeline_depth() {
         // 2 chunks => 2C/C + 1 = 3 regions; large files cap at PIPELINE_DEPTH.
         assert_eq!(plan_upload_regions(2 * C).len(), 3);
-        assert_eq!(plan_upload_regions(100 * C).len(), PIPELINE_DEPTH as usize);
+        assert_eq!(
+            plan_upload_regions(100 * C).len(),
+            usize::try_from(PIPELINE_DEPTH).unwrap()
+        );
     }
 
     #[test]
@@ -1740,7 +1752,10 @@ mod tests {
         for size in sizes {
             let regions = plan_upload_regions(size);
             assert!(!regions.is_empty(), "size {size}");
-            assert!(regions.len() <= PIPELINE_DEPTH as usize, "size {size}");
+            assert!(
+                regions.len() <= usize::try_from(PIPELINE_DEPTH).unwrap(),
+                "size {size}"
+            );
             assert_eq!(regions.first().unwrap().0, 0, "size {size}");
             assert_eq!(regions.last().unwrap().1, size, "size {size}");
             for (start, end) in &regions {
@@ -1761,7 +1776,7 @@ mod tests {
     /// Deterministic non-repeating-ish payload so region mixups show up as
     /// content mismatches, not just length mismatches.
     fn test_data(len: usize) -> Vec<u8> {
-        (0..len).map(|i| (i % 251) as u8).collect()
+        (0..len).map(|i| u8::try_from(i % 251).unwrap()).collect()
     }
 
     /// Reader that serves at most `max` bytes per read call, to exercise the
@@ -1956,12 +1971,16 @@ mod tests {
         let token = CancellationToken::new();
         let mut assembled = vec![0u8; data.len()];
         for &(start, end) in &regions {
-            let mut src = Cursor::new(data[start as usize..end as usize].to_vec());
+            let (start_idx, end_idx) = (
+                usize::try_from(start).unwrap(),
+                usize::try_from(end).unwrap(),
+            );
+            let mut src = Cursor::new(data[start_idx..end_idx].to_vec());
             let mut dst = Cursor::new(Vec::new());
             copy_region(&mut src, &mut dst, end - start, &token, |_| Ok(()))
                 .await
                 .unwrap();
-            assembled[start as usize..end as usize].copy_from_slice(&dst.into_inner());
+            assembled[start_idx..end_idx].copy_from_slice(&dst.into_inner());
         }
 
         assert_eq!(assembled, data);

@@ -10,7 +10,7 @@ impl client::Handler for SshClientHandler {
     type Error = russh::Error;
 
     /// Called when the server presents its host key.
-    /// Phase 1: accept all. Phase 2: known_hosts verification.
+    /// Phase 1: accept all. Phase 2: `known_hosts` verification.
     async fn check_server_key(
         &mut self,
         _server_public_key: &PublicKey,
