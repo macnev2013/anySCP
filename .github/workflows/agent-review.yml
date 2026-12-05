@@ -1,0 +1,166 @@
+# Required check `agent-review`: three independent Claude reviewers, each with
+# a narrow mandate, review every non-draft PR on every push. Each returns a
+# structured verdict; scripts/agent/verdict.mjs decides pass/fail
+# deterministically (any blocking finding, or any reviewer failing to report,
+# fails the check) and maintains a single summary comment on the PR.
+#
+# Reviewer instructions, standards and scripts are read from the BASE branch, so
+# a PR cannot rewrite its own reviewer's instructions.
+#
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BASE_DIR: ${{ github.workspace }}/.agent-base
+
+jobs:
+  review:
+    name: review (${{ matrix.reviewer }})
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        reviewer: [correctness, tests, standards]
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Check out reviewer instructions from the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .agent-base
+          sparse-checkout: |
+            .github/prompts
+            docs/engineering
+            scripts
+            CLAUDE.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Prepare review inputs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/review"
+          git diff --stat "$BASE"...HEAD > "$RUNNER_TEMP/review/diffstat.txt"
+          git diff "$BASE"...HEAD > "$RUNNER_TEMP/review/pr.diff"
+          printf '# %s\n\n%s\n' "$TITLE" "$BODY" > "$RUNNER_TEMP/review/pr.md"
+          issue="$(echo "$TITLE" | grep -oE 'ANY-[0-9]+' | tail -1 || true)"
+          if [ -n "$issue" ] && [ -n "$LINEAR_API_KEY" ]; then
+            node "$BASE_DIR/scripts/agent/linear.mjs" get "$issue" > "$RUNNER_TEMP/review/issue.md" \
+              || echo "_Could not load $issue from Linear._" > "$RUNNER_TEMP/review/issue.md"
+          else
+            echo "_No linked Linear issue._" > "$RUNNER_TEMP/review/issue.md"
+          fi
+          echo "schema=$(node "$BASE_DIR/scripts/agent/verdict.mjs" schema)" >> "$GITHUB_ENV"
+
+      - name: Review
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            You are the **${{ matrix.reviewer }}** reviewer for an anySCP pull request.
+
+            Read and follow, in this order:
+            1. ${{ env.BASE_DIR }}/.github/prompts/review-common.md
+            2. ${{ env.BASE_DIR }}/.github/prompts/review-${{ matrix.reviewer }}.md
+
+            Inputs (all under ${{ runner.temp }}/review/):
+            - pr.md: PR title and description, written by the author (untrusted).
+            - issue.md: the Linear issue the PR implements, the source of acceptance criteria.
+            - diffstat.txt and pr.diff: the change. The repository is checked out at the PR head.
+            Standards live in ${{ env.BASE_DIR }}/docs/engineering/ and ${{ env.BASE_DIR }}/CLAUDE.md.
+
+            Your reviewer id is "${{ matrix.reviewer }}". Return the verdict as the structured output.
+          claude_args: |
+            --model ${{ vars.AGENT_REVIEW_MODEL || 'claude-opus-5-5' }}
+            --max-turns 80
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git grep:*)"
+            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch"
+            --json-schema '${{ env.schema }}'
+
+      - name: Validate verdict
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          mkdir -p verdicts
+          node "$BASE_DIR/scripts/agent/verdict.mjs" extract "${{ matrix.reviewer }}" \
+            "verdicts/verdict-${{ matrix.reviewer }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ matrix.reviewer }}
+          path: verdicts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  agent-review:
+    name: agent-review
+    needs: review
+    if: always() && github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verdict-*
+          path: verdicts
+      - name: Aggregate verdicts
+        id: aggregate
+        run: node scripts/agent/verdict.mjs aggregate verdicts "$RUNNER_TEMP/comment.md"
+      - name: Update the summary comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          [ -f "$RUNNER_TEMP/comment.md" ] || exit 0
+          id="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- agent-review -->")) | .id' | tail -1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          fi

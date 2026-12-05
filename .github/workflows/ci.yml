@@ -1,12 +1,20 @@
+# Deterministic quality gates. Everything here is mechanical: if a rule can be
+# checked by a program, it is checked here rather than left to a reviewer.
+#
+# Branch protection requires ONE check from this file: `ci-ok`, which fails if
+# any job below failed or was cancelled. Jobs skipped because their area did not
+# change count as passing.
+#
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
 
-# Cancel superseded runs on the same ref to save CI minutes.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -14,123 +22,380 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  NODE_VERSION: "24"
+  PNPM_VERSION: "12.26.0"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TAURI_APT_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+    libsoup-3.0-dev javascriptcoregtk-4.1-dev
+
 jobs:
-  frontend:
-    name: Frontend (typecheck + build)
+  # Which areas a PR touches, so expensive jobs only run when relevant.
+  changes:
+    name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
         with:
-          version: 9
+          filters: |
+            frontend:
+              - 'src/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - '*.config.*'
+              - 'tsconfig*.json'
+              - 'eslint-suppressions.json'
+            rust:
+              - 'src-tauri/**'
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # `pnpm build` runs `tsc` (strict typecheck) then `vite build` (bundle).
-      - name: Typecheck and build
-        run: pnpm build
-
-      # Run the Vitest unit/component suite (`pnpm test` → `vitest run`).
-      - name: Test
-        run: pnpm test
-
-  rust:
-    name: Rust (fmt, clippy, test)
-    runs-on: ubuntu-22.04
+  pr-hygiene:
+    name: PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux dependencies
+      - name: Conventional Commit title with a Linear key
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            libsoup-3.0-dev \
-            javascriptcoregtk-4.1-dev
+          pattern='^(feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: [^ ].{3,90} \[ANY-[0-9]+\]$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "::error::PR title must look like 'feat(sftp): retry uploads on reset [ANY-12]' (Conventional Commit type, optional scope, summary, Linear key)."
+            echo "Got: $TITLE"
+            exit 1
+          fi
 
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # actionlint type-checks expressions, job graphs and embedded shell
+      # (via shellcheck) in every workflow.
+      - uses: raven-actions/actionlint@v2
+        with:
+          fail-on-error: true
+
+  frontend-static:
+    name: Frontend (format, lint, types)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
-
+          version: ${{ env.PNPM_VERSION }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm format:check
+      - name: Lint (zero warnings; suppression baseline may only shrink)
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Bundle
+        run: pnpm exec vite build
 
+  frontend-test:
+    name: Frontend tests + coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Shuffled order and a 2s per-test limit are set in vitest.config.ts.
+      - name: Unit and component tests (with coverage ratchet)
+        run: pnpm test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-frontend
+          path: coverage/frontend/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Re-run the test files a PR touches several times in shuffled order, so a
+  # flaky or order-dependent test is caught before it reaches main.
+  frontend-flake:
+    name: Frontend flake check
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Repeat changed test files 5x
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=AMR "$BASE"...HEAD -- 'src/**/*.test.ts' 'src/**/*.test.tsx' 'src/**/__tests__/**' 'scripts/**/*.test.mjs')
+          if [ ${#files[@]} -eq 0 ]; then echo "No test files changed."; exit 0; fi
+          for i in 1 2 3 4 5; do
+            echo "::group::Run $i"
+            pnpm exec vitest run "${files[@]}"
+            echo "::endgroup::"
+          done
+
+  rust-static:
+    name: Rust (fmt, clippy)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ${{ env.TAURI_APT_PACKAGES }}
+          version: tauri-1
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      # tauri-build (build.rs) reads `frontendDist: "../dist"`, so the bundle
-      # must exist before any cargo command compiles the crate.
-      - name: Build frontend (provides dist for tauri-build)
-        run: pnpm build
-
-      - name: Check formatting
+      # tauri-build only needs frontendDist to exist; the real bundle is
+      # irrelevant to lints and unit tests.
+      - name: Stub frontend dist
+        run: mkdir -p dist && echo '<!doctype html><title>stub</title>' > dist/index.html
+      - name: rustfmt
         working-directory: src-tauri
         run: cargo fmt --all --check
-
-      - name: Clippy (deny warnings)
+      - name: clippy (lint policy in Cargo.toml, deny warnings)
         working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Test
+  rust-test:
+    name: Rust tests + coverage
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ${{ env.TAURI_APT_PACKAGES }}
+          version: tauri-1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-llvm-cov
+      - name: Stub frontend dist
+        run: mkdir -p dist && echo '<!doctype html><title>stub</title>' > dist/index.html
+      # Per-test time limit is in src-tauri/.config/nextest.toml.
+      - name: nextest under llvm-cov
         working-directory: src-tauri
-        run: cargo test
+        run: |
+          mkdir -p ../coverage/rust
+          cargo llvm-cov nextest --locked --profile ci --lcov --output-path ../coverage/rust/lcov.info
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-rust
+          path: coverage/rust/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
 
+  diff-coverage:
+    name: Changed-lines coverage (>= 90%)
+    needs: [changes, frontend-test, rust-test]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.frontend-test.result == 'success' &&
+      (needs.rust-test.result == 'success' || needs.rust-test.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: coverage-in
+      - name: Check
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files=()
+          for f in coverage-in/coverage-frontend/lcov.info coverage-in/coverage-rust/lcov.info; do
+            [ -f "$f" ] && files+=("$f")
+          done
+          # Rust lcov paths are absolute to the runner's checkout; frontend paths
+          # are relative. The script normalises both to repo-relative paths.
+          node scripts/ci/diff-coverage.mjs "${files[@]}" --min 90
+
+  guards:
+    name: Anti-cheat guards
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Has a maintainer approved the head commit?
+        id: approval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          MAINTAINERS: ${{ vars.MAINTAINERS || github.repository_owner }}
+        run: echo "approved=$(node scripts/ci/guardrails.mjs approved)" >> "$GITHUB_OUTPUT"
+      - name: Guards
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          GUARDS_HUMAN_APPROVED: ${{ steps.approval.outputs.approved }}
+        run: node scripts/ci/guards.mjs
+
+  mutation-frontend:
+    name: Mutation tests (frontend diff)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Stryker on changed lines (break threshold in stryker.config.mjs)
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          targets="$(node scripts/ci/mutation-targets.mjs)"
+          if [ -z "$targets" ]; then echo "No production TypeScript lines changed."; exit 0; fi
+          echo "Mutating: $targets"
+          pnpm exec stryker run --mutate "$targets"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-frontend
+          path: reports/mutation
+          if-no-files-found: ignore
+          retention-days: 7
+
+  mutation-rust:
+    name: Mutation tests (Rust diff ${{ matrix.shard }}/4)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ${{ env.TAURI_APT_PACKAGES }}
+          version: tauri-1
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: mutants
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-mutants
+      - name: Stub frontend dist
+        run: mkdir -p dist && echo '<!doctype html><title>stub</title>' > dist/index.html
+      # Mutates only functions the PR touched. Any mutant the tests fail to
+      # notice ("missed") fails the job: strengthen the tests until it is caught.
+      - name: cargo-mutants on the diff
+        working-directory: src-tauri
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --relative=src-tauri "$BASE"...HEAD -- src > ../pr.diff
+          if [ ! -s ../pr.diff ]; then echo "No Rust source changed."; exit 0; fi
+          cargo mutants --in-diff ../pr.diff --in-place --test-tool nextest \
+            --shard ${{ matrix.shard }}/4 --timeout-multiplier 3 --no-shuffle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-rust-${{ matrix.shard }}
+          path: src-tauri/mutants.out
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ─── E2E (unchanged from the original pipeline) ────────────────────────────
   # Build the runner image ONCE per CI run and warm a cross-run GitHub Actions
-  # layer cache. Without this, every e2e shard would rebuild the image from
-  # scratch — including the multi-minute `cargo install tauri-driver` compile —
-  # i.e. 4× the expensive work on every run. Runs in parallel with frontend/rust.
+  # layer cache, so the four shards below reuse it instead of each rebuilding
+  # tauri-driver from scratch.
   e2e-image:
     name: Build E2E runner image
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Mirrored into the env context so the login step below can test for the
-    # secret's presence — `secrets` isn't available in a step-level `if`.
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: docker/setup-buildx-action@v3
-
-      # The runner image is FROM ubuntu:24.04, and the compose stack pulls
-      # alpine three times over — all from Docker Hub, whose anonymous pull
-      # limit is per source IP. GitHub's runners share addresses, so with five
-      # jobs pulling on every run this trips `toomanyrequests` on a busy day.
-      # Authenticating lifts the cap off the shared pool onto our own account.
-      #
-      # Skipped rather than failed when the secret is absent: `pull_request`
-      # runs from forks get no secrets, and a hard failure here would break
-      # every contributor PR. Those runs pull anonymously, exactly as today.
+      # Authenticated pulls avoid Docker Hub's shared-IP rate limit. Skipped when
+      # the secret is absent (fork PRs).
       - name: Log in to Docker Hub
         if: env.DOCKERHUB_USERNAME != ''
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      # Populates type=gha cache only (no load/push) — the shards reconstruct
-      # the image from this cache. mode=max caches intermediate layers too, so
-      # the tauri-driver/apt/npm layers survive across runs.
       - name: Build & cache runner image
         uses: docker/build-push-action@v6
         with:
@@ -142,45 +407,27 @@ jobs:
   e2e:
     name: E2E shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    # Wait only for the (cached) image build — NOT for frontend/rust, which run
-    # in parallel. `make e2e` rebuilds the frontend + Tauri binary inside Docker,
-    # so there is no data dependency on those jobs.
     needs: e2e-image
     timeout-minutes: 60
     strategy:
-      # Don't cancel the other shards when one fails — we want the full picture.
       fail-fast: false
       matrix:
-        # Specs are split round-robin across these shards (see wdio.conf.ts).
-        # SHARD_TOTAL below must equal the number of entries here.
         shard: [1, 2, 3, 4]
     env:
       SHARD_INDEX: ${{ matrix.shard }}
       SHARD_TOTAL: 4
-      # Layer in docker-compose.ci.yml so the build-cache volumes become host
-      # bind mounts under E2E_CACHE_DIR (persisted by actions/cache below).
       E2E_CI: "1"
       E2E_CACHE_DIR: ${{ github.workspace }}/.e2e-cache
-      # See the e2e-image job: mirrored so the login step can test for it.
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: docker/setup-buildx-action@v3
-
-      # `make e2e` brings up the whole compose stack here, so this is the job
-      # that pulls alpine/ubuntu in bulk — authenticate before it runs. Skipped
-      # without the secret (fork PRs), same as the e2e-image job.
       - name: Log in to Docker Hub
         if: env.DOCKERHUB_USERNAME != ''
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      # Reconstruct the runner image from the cache the e2e-image job warmed —
-      # a pure cache hit, so no apt/cargo/npm work runs here. `load: true` makes
-      # it available to the local Docker daemon for docker compose.
       - name: Load runner image from layer cache
         uses: docker/build-push-action@v6
         with:
@@ -188,18 +435,10 @@ jobs:
           tags: anyscp-e2e-runner:latest
           cache-from: type=gha,scope=e2e-runner
           load: true
-
-      # Tell the Makefile the image is current so `make e2e` skips its own
-      # `docker build` (the stamp is otherwise absent on a fresh checkout).
       - name: Mark runner image as up-to-date
         run: touch tests/e2e/.image-stamp
-
       - name: Prepare build-cache dirs
         run: mkdir -p .e2e-cache/cargo .e2e-cache/target .e2e-cache/node-modules
-
-      # Persist the in-container cargo registry, compiled target/, and
-      # node_modules across runs. Keyed on the lockfiles so dependency builds
-      # are reused even when app code changes; only the app crate recompiles.
       - name: Cache cargo / target / node_modules
         uses: actions/cache@v4
         with:
@@ -207,16 +446,40 @@ jobs:
           key: e2e-build-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'pnpm-lock.yaml') }}
           restore-keys: |
             e2e-build-${{ runner.os }}-
-
-      # Brings up the SSH/SCP/MinIO target containers, compiles the Tauri debug
-      # binary in-container (reusing the cache above), then runs this shard's
-      # slice of the WDIO suite.
       - name: Run E2E suite (shard ${{ matrix.shard }}/4)
         run: make e2e
-
-      # The container writes the bind-mounted cache dirs as root; hand them back
-      # to the runner user so the actions/cache post-step can archive them. Runs
-      # even on failure so a cold build is still cached for the next run.
       - name: Reclaim cache ownership
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" .e2e-cache
+
+  # The single required check for branch protection.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs:
+      - changes
+      - pr-hygiene
+      - workflows
+      - frontend-static
+      - frontend-test
+      - frontend-flake
+      - rust-static
+      - rust-test
+      - diff-coverage
+      - guards
+      - mutation-frontend
+      - mutation-rust
+      - e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: All gates passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Failed gates: $failed"
+            exit 1
+          fi

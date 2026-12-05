@@ -1,0 +1,122 @@
+# Implements one Linear issue: Claude Code reads the issue and the standards,
+# writes code and tests, runs the local gates and commits. This workflow then
+# pushes as the agent GitHub App (so CI and review run), opens the PR with
+# auto-merge enabled, and reports back to Linear. If the issue is unclear,
+# Claude writes questions instead and the issue goes to `agent:needs-human`.
+#
+# Started by agent-dispatch.yml, or manually: Actions → Agent implement → Run.
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent implement
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Linear issue identifier, e.g. ANY-12
+        required: true
+        type: string
+
+concurrency:
+  group: agent-implement-${{ inputs.issue }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  implement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+      ISSUE: ${{ inputs.issue }}
+    steps:
+      - name: Validate issue identifier
+        run: |
+          if [[ ! "$ISSUE" =~ ^ANY-[0-9]{1,6}$ ]]; then
+            echo "::error::Not an ANY issue identifier: $ISSUE"; exit 1
+          fi
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - uses: ./.github/actions/agent-setup
+        with:
+          app-slug: ${{ steps.app.outputs.app-slug }}
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Load the issue and create the branch
+        id: branch
+        run: |
+          node scripts/agent/linear.mjs get "$ISSUE" > .agent-out/issue.md
+          branch="$(node scripts/agent/linear.mjs branch "$ISSUE")"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::error::Branch $branch already exists. Close or delete it before re-running."
+            exit 1
+          fi
+          git switch -c "$branch"
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Implement
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Implement Linear issue ${{ inputs.issue }} for anySCP.
+            Follow .github/prompts/implement.md exactly. The issue is in .agent-out/issue.md.
+            You are on branch ${{ steps.branch.outputs.name }}. Commit, but do not push.
+          claude_args: |
+            --model ${{ vars.AGENT_IMPLEMENT_MODEL || 'claude-opus-5-5' }}
+            --max-turns 300
+            --permission-mode acceptEdits
+            --allowedTools "Read,Edit,Write,Glob,Grep,TodoWrite,Task,Bash(pnpm:*),Bash(cargo:*),Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git grep:*),Bash(git blame:*),Bash(git restore:*),Bash(git stash:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(find:*),Bash(grep:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
+
+      - name: Hand back to a human if the issue is unclear
+        id: questions
+        if: hashFiles('.agent-out/needs-human.md') != ''
+        run: |
+          { echo "🤖 **The implementation agent needs input before it can start.**"; echo; cat .agent-out/needs-human.md; } > .agent-out/linear-comment.md
+          node scripts/agent/linear.mjs comment "$ISSUE" .agent-out/linear-comment.md
+          node scripts/agent/linear.mjs label "$ISSUE" agent:needs-human
+          echo "asked=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push and open the pull request
+        if: steps.questions.outputs.asked != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          if [ "$(git rev-list --count origin/main..HEAD)" -eq 0 ]; then
+            echo "::error::The agent made no commits."; exit 1
+          fi
+          for f in pr-title.txt pr-body.md; do
+            [ -s ".agent-out/$f" ] || { echo "::error::Missing .agent-out/$f"; exit 1; }
+          done
+          git push -u origin "$BRANCH"
+          gh label create agent --color 26b5ce --description "Opened by the implementation agent" --force >/dev/null
+          url="$(gh pr create --base main --head "$BRANCH" \
+            --title "$(head -1 .agent-out/pr-title.txt)" --body-file .agent-out/pr-body.md --label agent)"
+          echo "Opened $url"
+          gh pr merge "$url" --auto --squash \
+            || echo "::warning::Could not enable auto-merge. Enable 'Allow auto-merge' in the repository settings."
+          printf '🤖 Pull request opened: %s\n\nCI and the review agents will check it. It merges automatically when every required check passes.\n' "$url" > .agent-out/linear-comment.md
+          node scripts/agent/linear.mjs comment "$ISSUE" .agent-out/linear-comment.md
+
+      - name: Report failure to Linear
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '🤖 The implementation run failed: %s\n\nThe issue is back with a human. Re-label it `agent:ready` to retry.\n' "$RUN_URL" > "$RUNNER_TEMP/fail.md"
+          node scripts/agent/linear.mjs comment "$ISSUE" "$RUNNER_TEMP/fail.md" || true
+          node scripts/agent/linear.mjs label "$ISSUE" agent:needs-human || true

@@ -1,0 +1,79 @@
+# Required check `guardrails`. Fails while a maintainer's latest review requests
+# changes, on any PR. Also: a PR that touches a guardrail path (CI, agent
+# config, standards, lint/test config, dependencies, app permissions; see
+# scripts/ci/guardrails.mjs) needs an approving review from a maintainer on its
+# latest commit. Agents can therefore never weaken their own gates.
+#
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Guardrails
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guardrails:
+    name: guardrails
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The script must come from the base branch: a PR cannot vouch for itself
+      # by editing the list of guarded paths.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          sparse-checkout: scripts/ci
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Evaluate
+        working-directory: head
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          MAINTAINERS: ${{ vars.MAINTAINERS || github.repository_owner }}
+        run: |
+          # A maintainer's "request changes" always blocks, on any PR.
+          if [ "$(node ../base/scripts/ci/guardrails.mjs blocked)" = "1" ]; then
+            echo "::error::A maintainer requested changes. Address them, then ask for a re-review (or dismiss the review)."
+            exit 1
+          fi
+          touched="$(node ../base/scripts/ci/guardrails.mjs)"
+          count="$(echo "$touched" | jq 'length')"
+          {
+            echo "## Guardrails"
+            if [ "$count" -eq 0 ]; then
+              echo "No guardrail paths touched."
+            else
+              echo "This PR touches guardrail paths:"
+              echo "$touched" | jq -r '.[] | "- `\(.file)` — \(.why)"'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -eq 0 ]; then exit 0; fi
+          approved="$(node ../base/scripts/ci/guardrails.mjs approved)"
+          if [ "$approved" = "1" ]; then
+            echo "Approved by a maintainer on the head commit." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::This PR changes guardrail paths and needs an approving review from a maintainer on the latest commit."
+          echo "$touched" | jq -r '.[] | "  \(.file): \(.why)"'
+          exit 1

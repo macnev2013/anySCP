@@ -1,0 +1,44 @@
+# Keeps Linear in step when an agent PR closes: merged → issue Done and agent
+# labels cleared; closed without merging → issue back to a human.
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent lifecycle
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  linear:
+    if: >-
+      vars.AGENT_ENABLED == 'true' &&
+      contains(github.event.pull_request.labels.*.name, 'agent')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Update Linear
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          TITLE: ${{ github.event.pull_request.title }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          issue="$(echo "$TITLE" | grep -oE 'ANY-[0-9]+' | tail -1 || true)"
+          [ -n "$issue" ] || { echo "No Linear key in the title."; exit 0; }
+          if [ "$MERGED" = "true" ]; then
+            node scripts/agent/linear.mjs clear "$issue" --state Done
+            printf '🤖 Merged: %s\n' "$URL" > "$RUNNER_TEMP/m.md"
+          else
+            node scripts/agent/linear.mjs label "$issue" agent:needs-human
+            printf '🤖 The pull request was closed without merging: %s\nThe issue is back with a human; label it `agent:ready` to try again.\n' "$URL" > "$RUNNER_TEMP/m.md"
+          fi
+          node scripts/agent/linear.mjs comment "$issue" "$RUNNER_TEMP/m.md"

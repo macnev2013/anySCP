@@ -1,0 +1,55 @@
+# Shared toolchain for agent jobs (implement, fix): Node + pnpm deps, Rust with
+# the Tauri system libraries, the tools the agent's local gates call, and a git
+# identity for the agent's commits.
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent setup
+description: Toolchain and git identity for an agent job
+inputs:
+  app-slug:
+    description: GitHub App slug whose bot identity signs commits
+    required: true
+  token:
+    description: GitHub App installation token
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: "12.26.0"
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+        cache: pnpm
+    - name: Install frontend dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - uses: awalsh128/cache-apt-pkgs-action@v1
+      with:
+        packages: >-
+          libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          libsoup-3.0-dev javascriptcoregtk-4.1-dev
+        version: tauri-1
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: src-tauri -> target
+        shared-key: agent
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-nextest,cargo-mutants
+    - name: Stub frontend dist for tauri-build
+      shell: bash
+      run: mkdir -p dist && [ -f dist/index.html ] || echo '<!doctype html><title>stub</title>' > dist/index.html
+    - name: Git identity
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SLUG: ${{ inputs.app-slug }}
+      run: |
+        id="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+        git config user.name "${SLUG}[bot]"
+        git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+        mkdir -p .agent-out

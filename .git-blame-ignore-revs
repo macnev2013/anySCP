@@ -1,0 +1,3 @@
+# Mechanical formatting commits; ignored by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# style: adopt Prettier and a strict ESLint policy with a ratcheting baseline
+a14c6fabbe13ef6b76d15970e67e6cc263ebbfc1

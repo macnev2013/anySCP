@@ -1,0 +1,259 @@
+# When CI or the agent review fails on an agent PR (label `agent`), Claude reads
+# the failures and pushes a fix. Each fix commit carries an
+# `Agent-Fix-Attempt: N` trailer; after AGENT_MAX_FIX_ATTEMPTS (default 3) the
+# PR and the Linear issue go to `agent:needs-human` instead.
+#
+# Waits until BOTH CI and Agent review have finished for the head commit, so one
+# fix addresses every failure at once.
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent fix
+
+on:
+  workflow_run:
+    workflows: ["CI", "Agent review"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number to fix
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+jobs:
+  triage:
+    if: >-
+      vars.AGENT_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'any-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      pr: ${{ steps.decide.outputs.pr }}
+      branch: ${{ steps.decide.outputs.branch }}
+      sha: ${{ steps.decide.outputs.sha }}
+      attempt: ${{ steps.decide.outputs.attempt }}
+      issue: ${{ steps.decide.outputs.issue }}
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - name: Decide what to do
+        id: decide
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          INPUT_PR: ${{ inputs.pr }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          MAX: ${{ vars.AGENT_MAX_FIX_ATTEMPTS || '3' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_PR" ]; then
+            pr_json="$(gh pr view "$INPUT_PR" --repo "$REPO" --json number,headRefName,headRefOid,labels,state,title)"
+          else
+            pr_json="$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number,headRefName,headRefOid,labels,state,title --jq '.[0] // empty')"
+          fi
+          if [ -z "$pr_json" ]; then echo "No open PR."; echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0; fi
+          pr="$(jq -r .number <<<"$pr_json")"; sha="$(jq -r .headRefOid <<<"$pr_json")"
+          branch="$(jq -r .headRefName <<<"$pr_json")"
+          issue="$(jq -r .title <<<"$pr_json" | grep -oE 'ANY-[0-9]+' | tail -1 || true)"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"; echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"; echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          labels="$(jq -r '[.labels[].name] | join(",")' <<<"$pr_json")"
+          if [[ ",$labels," != *",agent,"* ]] || [[ ",$labels," == *",agent:needs-human,"* ]]; then
+            echo "Not an active agent PR ($labels)."; echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Only act on the newest commit, once both pipelines have finished for it.
+          runs="$(gh run list --repo "$REPO" --commit "$sha" --json databaseId,name,status,conclusion,attempt \
+            --jq '[.[] | select(.name == "CI" or .name == "Agent review")]')"
+          if [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")" -gt 0 ]; then
+            echo "A pipeline is still running for $sha; its completion will re-trigger this."
+            echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$(jq '[.[] | select(.conclusion == "failure")] | length' <<<"$runs")" -eq 0 ]; then
+            echo "Nothing failed for $sha."; echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # A reviewer that crashed (no verdict) is an infrastructure problem:
+          # re-run it a couple of times before involving the fixer.
+          review_id="$(jq -r '[.[] | select(.name == "Agent review")][0].databaseId // empty' <<<"$runs")"
+          review_attempt="$(jq -r '[.[] | select(.name == "Agent review")][0].attempt // 1' <<<"$runs")"
+          if [ -n "$review_id" ]; then
+            crashed="$(gh api "repos/$REPO/actions/runs/$review_id/jobs" \
+              --jq '[.jobs[] | select((.name | startswith("review (")) and .conclusion == "failure")] | length')"
+            if [ "$crashed" -gt 0 ] && [ "$review_attempt" -lt 3 ]; then
+              gh run rerun "$review_id" --repo "$REPO" --failed
+              echo "Re-ran crashed reviewers."; echo "action=skip" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          done_attempts="$(gh api "repos/$REPO/pulls/$pr/commits" --paginate \
+            --jq '[.[] | select(.commit.message | test("(?m)^Agent-Fix-Attempt: [0-9]+$"))] | length')"
+          attempt=$((done_attempts + 1))
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+          if [ "$attempt" -gt "$MAX" ]; then
+            echo "action=give-up" >> "$GITHUB_OUTPUT"
+          else
+            echo "action=fix" >> "$GITHUB_OUTPUT"
+          fi
+
+  give-up:
+    needs: triage
+    if: needs.triage.outputs.action == 'give-up'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - name: Hand over to a human
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          PR: ${{ needs.triage.outputs.pr }}
+          ISSUE: ${{ needs.triage.outputs.issue }}
+          MAX: ${{ vars.AGENT_MAX_FIX_ATTEMPTS || '3' }}
+        run: |
+          gh label create agent:needs-human --color eb5757 --description "Agent gave up; needs a person" --force --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent:needs-human
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto || true
+          msg="🤖 The agent could not get this PR green in $MAX fix attempts and has stopped. A person needs to look at the failing checks and the review comment."
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$msg"
+          if [ -n "$ISSUE" ]; then
+            printf '%s\n\nPR: %s/%s/pull/%s\n' "$msg" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR" > "$RUNNER_TEMP/m.md"
+            node scripts/agent/linear.mjs comment "$ISSUE" "$RUNNER_TEMP/m.md"
+            node scripts/agent/linear.mjs label "$ISSUE" agent:needs-human
+          fi
+
+  fix:
+    needs: triage
+    if: needs.triage.outputs.action == 'fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: agent-fix-${{ needs.triage.outputs.pr }}
+      cancel-in-progress: false
+    env:
+      PR: ${{ needs.triage.outputs.pr }}
+      ISSUE: ${{ needs.triage.outputs.issue }}
+      ATTEMPT: ${{ needs.triage.outputs.attempt }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      # Tooling and prompts come from main; the code under repair is the PR branch.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.triage.outputs.branch }}
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - name: Stale-run check
+        run: |
+          if [ "$(git rev-parse HEAD)" != "${{ needs.triage.outputs.sha }}" ]; then
+            echo "::notice::The branch moved since triage; skipping."; echo "STALE=1" >> "$GITHUB_ENV"
+          fi
+      - uses: ./.github/actions/agent-setup
+        if: env.STALE != '1'
+        with:
+          app-slug: ${{ steps.app.outputs.app-slug }}
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Gather failures and review findings
+        if: env.STALE != '1'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SHA: ${{ needs.triage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git show origin/main:scripts/agent/linear.mjs > "$RUNNER_TEMP/linear.mjs"
+          if [ -n "$ISSUE" ]; then node "$RUNNER_TEMP/linear.mjs" get "$ISSUE" > .agent-out/issue.md; fi
+          gh pr view "$PR" --json title,body --jq '"# " + .title + "\n\n" + .body' > .agent-out/pr.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- agent-review -->")) | .body' | tail -c 60000 > .agent-out/review.md || true
+          : > .agent-out/ci-failures.md
+          for run in $(gh run list --commit "$SHA" --json databaseId,name,conclusion \
+              --jq '.[] | select(.name == "CI" and .conclusion == "failure") | .databaseId'); do
+            for job in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --paginate \
+                --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)|\(.name)"' | tr ' ' '_'); do
+              id="${job%%|*}"; name="${job#*|}"
+              { echo "## Failed job: ${name//_/ }"; echo; echo '```'
+                gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed 's/^[0-9TZ:.-]* //' | tail -n 300
+                echo '```'; echo; } >> .agent-out/ci-failures.md
+            done
+          done
+          [ -s .agent-out/ci-failures.md ] || echo "_CI passed; only the review failed._" > .agent-out/ci-failures.md
+
+      - name: Fix
+        if: env.STALE != '1'
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Fix pull request #${{ needs.triage.outputs.pr }} (Linear ${{ needs.triage.outputs.issue }}).
+            Follow .github/prompts/fix.md exactly. This is attempt ${{ needs.triage.outputs.attempt }} of ${{ vars.AGENT_MAX_FIX_ATTEMPTS || '3' }}.
+            The trailer line for your commit is exactly: Agent-Fix-Attempt: ${{ needs.triage.outputs.attempt }}
+            Commit, but do not push.
+          claude_args: |
+            --model ${{ vars.AGENT_IMPLEMENT_MODEL || 'claude-opus-5-5' }}
+            --max-turns 200
+            --permission-mode acceptEdits
+            --allowedTools "Read,Edit,Write,Glob,Grep,TodoWrite,Task,Bash(pnpm:*),Bash(cargo:*),Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git grep:*),Bash(git blame:*),Bash(git restore:*),Bash(git stash:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(find:*),Bash(grep:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(git rebase:*),Bash(git reset:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
+
+      - name: Apply the outcome
+        if: env.STALE != '1'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ needs.triage.outputs.branch }}
+          SHA: ${{ needs.triage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ -f .agent-out/needs-human.md ]; then
+            gh label create agent:needs-human --color eb5757 --force >/dev/null
+            gh pr edit "$PR" --add-label agent:needs-human
+            gh pr merge "$PR" --disable-auto || true
+            { echo "🤖 **The fix agent needs a decision.**"; echo; cat .agent-out/needs-human.md; } > .agent-out/msg.md
+            gh pr comment "$PR" --body-file .agent-out/msg.md
+            if [ -n "$ISSUE" ]; then
+              node "$RUNNER_TEMP/linear.mjs" comment "$ISSUE" .agent-out/msg.md
+              node "$RUNNER_TEMP/linear.mjs" label "$ISSUE" agent:needs-human
+            fi
+            exit 0
+          fi
+          if [ -f .agent-out/rerun ]; then
+            echo "Agent judged the failure to be infrastructure: $(cat .agent-out/rerun)"
+            for run in $(gh run list --commit "$SHA" --json databaseId,name,conclusion \
+                --jq '.[] | select(.conclusion == "failure") | .databaseId'); do
+              gh run rerun "$run" --failed
+            done
+            exit 0
+          fi
+          if [ "$(git rev-list --count "$SHA"..HEAD)" -eq 0 ]; then
+            echo "::error::The fix agent made no commits."; exit 1
+          fi
+          if ! git log "$SHA"..HEAD --format=%B | grep -qx "Agent-Fix-Attempt: $ATTEMPT"; then
+            echo "::error::Fix commit is missing the 'Agent-Fix-Attempt: $ATTEMPT' trailer."; exit 1
+          fi
+          git push origin "HEAD:$BRANCH"
+          if [ -s .agent-out/pr-body.md ]; then gh pr edit "$PR" --body-file .agent-out/pr-body.md; fi

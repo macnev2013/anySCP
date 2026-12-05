@@ -1,0 +1,47 @@
+# Polls Linear for anySCP issues in Todo/Backlog labelled `agent:ready`, claims
+# up to the concurrency limit (label -> agent:working, state -> In Progress), and
+# starts one implement run per claimed issue.
+#
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Agent dispatch
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-dispatch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  dispatch:
+    if: vars.AGENT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Claim ready issues
+        id: claim
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          MAX: ${{ vars.AGENT_MAX_CONCURRENT || '2' }}
+        run: echo "issues=$(node scripts/agent/linear.mjs dispatch --max "$MAX")" >> "$GITHUB_OUTPUT"
+      - name: Start implement runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUES: ${{ steps.claim.outputs.issues }}
+        run: |
+          for issue in $(echo "$ISSUES" | jq -r '.[]'); do
+            echo "Starting $issue"
+            gh workflow run agent-implement.yml --repo "$GITHUB_REPOSITORY" -f issue="$issue"
+          done
