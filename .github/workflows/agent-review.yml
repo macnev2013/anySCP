@@ -77,7 +77,14 @@ jobs:
           else
             echo "_No linked Linear issue._" > "$RUNNER_TEMP/review/issue.md"
           fi
-          echo "schema=$(node "$BASE_DIR/scripts/agent/verdict.mjs" schema)" >> "$GITHUB_ENV"
+          # Fail loudly: `echo "x=$(cmd)"` would hide a failing cmd and hand the
+          # reviewer an empty schema. On the pipeline's own bootstrap PR the base
+          # branch does not have the script yet, which lands here too.
+          if ! schema="$(node "$BASE_DIR/scripts/agent/verdict.mjs" schema)" || [ -z "$schema" ]; then
+            echo "::error::Could not load the verdict schema from the base branch (scripts/agent/verdict.mjs)."
+            exit 1
+          fi
+          echo "schema=$schema" >> "$GITHUB_ENV"
 
       - name: Review
         id: claude

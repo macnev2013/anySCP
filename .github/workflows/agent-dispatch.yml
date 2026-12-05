@@ -35,7 +35,9 @@ jobs:
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           MAX: ${{ vars.AGENT_MAX_CONCURRENT || '2' }}
-        run: echo "issues=$(node scripts/agent/linear.mjs dispatch --max "$MAX")" >> "$GITHUB_OUTPUT"
+        run: |
+          issues="$(node scripts/agent/linear.mjs dispatch --max "$MAX")"
+          echo "issues=$issues" >> "$GITHUB_OUTPUT"
       - name: Start implement runs
         env:
           GH_TOKEN: ${{ github.token }}
