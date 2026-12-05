@@ -8,7 +8,14 @@ import { execFileSync } from "node:child_process";
  * @returns {string}
  */
 export function git(args) {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  // stderr is captured (not echoed) so expected failures, such as asking for a
+  // file that does not exist at a revision, do not clutter CI logs; it is still
+  // available on the thrown error.
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 /**

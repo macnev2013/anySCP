@@ -855,7 +855,7 @@ export function HostEditModal() {
                 disabled={isBusy}
                 className={`${inputClass} font-mono`}
               />
-              {/* TODO: startup_command execution should be handled in the Rust backend
+              {/* TODO(ANY-9): startup_command execution should be handled in the Rust backend
                     after the shell prompt is detected — not sent as raw input from the frontend. */}
             </div>
 

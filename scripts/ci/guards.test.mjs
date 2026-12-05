@@ -185,6 +185,19 @@ describe("checkSuppressions", () => {
       [],
     );
     expect(checkSuppressions(base, {})).toStrictEqual([]);
+    expect(checkSuppressions(base, null)).toStrictEqual([]);
+  });
+
+  it("treats a brand-new baseline as one overridable policy change, not as growth", () => {
+    const head = { "src/a.ts": { eqeqeq: { count: 4 } }, "src/b.ts": { eqeqeq: { count: 1 } } };
+    expect(checkSuppressions(null, head).map((v) => [v.rule, v.file, v.overridable])).toStrictEqual(
+      [["suppressions-introduced", "eslint-suppressions.json", true]],
+    );
+  });
+
+  it("accepts an empty new baseline, or none at all", () => {
+    expect(checkSuppressions(null, {})).toStrictEqual([]);
+    expect(checkSuppressions(null, null)).toStrictEqual([]);
   });
 });
 

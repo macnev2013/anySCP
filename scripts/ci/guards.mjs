@@ -248,12 +248,28 @@ export function checkTestCounts(before, after) {
  */
 
 /**
- * The ESLint baseline may only shrink.
- * @param {Suppressions} before
- * @param {Suppressions} after
+ * The ESLint baseline may only shrink. Introducing a baseline where the base
+ * branch had none is a one-off policy decision, so it needs a maintainer
+ * (overridable) rather than being treated as growth.
+ * @param {Suppressions | null} before  null when the base has no baseline file
+ * @param {Suppressions | null} after   null when the head has no baseline file
  * @returns {Violation[]}
  */
 export function checkSuppressions(before, after) {
+  if (after === null) return [];
+  if (before === null) {
+    return Object.keys(after).length === 0
+      ? []
+      : [
+          {
+            rule: "suppressions-introduced",
+            file: "eslint-suppressions.json",
+            overridable: true,
+            message:
+              "This PR introduces an ESLint suppressions baseline. That is a policy decision a maintainer must approve.",
+          },
+        ];
+  }
   /** @type {Violation[]} */
   const out = [];
   for (const [file, rules] of Object.entries(after)) {
@@ -329,14 +345,16 @@ function readTestFiles(rev) {
 
 /**
  * @param {string} rev
- * @returns {Suppressions}
+ * @returns {Suppressions | null}  null when the file does not exist at `rev`
  */
 function readSuppressions(rev) {
+  let text;
   try {
-    return JSON.parse(git(["show", `${rev}:eslint-suppressions.json`]));
+    text = git(["show", `${rev}:eslint-suppressions.json`]);
   } catch {
-    return {};
+    return null;
   }
+  return JSON.parse(text);
 }
 
 function main() {
