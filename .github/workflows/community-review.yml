@@ -1,0 +1,364 @@
+# Community (fork) PRs: review, write a full report, label, never merge.
+#
+# GitHub gives `pull_request` runs from forks no secrets, so the regular Agent
+# review can't run on them. This workflow runs on `pull_request_target`: the
+# workflow, scripts and prompts come from the BASE branch, and the PR's code is
+# checked out only as files for read-only review agents. It is never built,
+# installed or executed, and its own agent configuration (.claude/, .mcp.json,
+# CLAUDE.md) is deleted before any agent starts. The agents get Read/Glob/Grep
+# only: no shell, no network, no write access. Agent output is scanned for
+# secret values before it is published.
+#
+# Outcome on the PR:
+#   - one comment (marker <!-- community-review -->) with what the PR does, how
+#     it works, every required fix with code, test gaps and a recommendation;
+#   - the label `community: ready to merge` or `community: changes requested`;
+#   - the required `agent-review` commit status (forks only). agent-review.yml
+#     reports under another name for forks, so only this review can satisfy it.
+# Auto-merge is never enabled: a maintainer reads the report and merges.
+#
+# Manual run (Actions → Community review → Run workflow → PR number) writes the
+# report for any open PR, without touching its status.
+#
+# GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
+name: Community review
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number to write a community report for
+        required: true
+        type: number
+
+concurrency:
+  group: community-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  BASE_DIR: ${{ github.workspace }}/.agent-base
+
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      statuses: write
+    outputs:
+      run: ${{ steps.pr.outputs.run }}
+      fork: ${{ steps.pr.outputs.fork }}
+      number: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
+    steps:
+      - name: Decide whether to review
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/$REPO/pulls/$NUMBER")"
+          fork=false
+          if [ "$(jq -r '.head.repo.full_name // ""' <<<"$pr")" != "$REPO" ]; then fork=true; fi
+          run=false
+          if [ "$(jq -r .state <<<"$pr")" = open ] && [ "$(jq -r .draft <<<"$pr")" = false ]; then
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$fork" = true ]; then run=true; fi
+          fi
+          head_sha="$(jq -r .head.sha <<<"$pr")"
+          {
+            echo "run=$run"
+            echo "fork=$fork"
+            echo "number=$NUMBER"
+            echo "head_sha=$head_sha"
+            echo "base_sha=$(jq -r .base.sha <<<"$pr")"
+          } >> "$GITHUB_OUTPUT"
+          echo "PR #$NUMBER fork=$fork run=$run"
+          if [ "$run" = true ] && [ "$fork" = true ]; then
+            gh api -X POST "repos/$REPO/statuses/$head_sha" -f state=pending -f context=agent-review \
+              -f description="Community review in progress" \
+              -f target_url="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          fi
+
+  review:
+    name: review (${{ matrix.reviewer }})
+    needs: context
+    if: needs.context.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        reviewer: [correctness, tests, standards]
+    steps:
+      - name: Check out the PR's files (read, never executed)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ needs.context.outputs.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Stale-run check
+        run: |
+          if [ "$(git rev-parse HEAD)" != "${{ needs.context.outputs.head_sha }}" ]; then
+            echo "::error::The PR moved while this run started; the newer push has its own run."; exit 1
+          fi
+          rm -rf .agent-base
+      - name: Check out instructions and scripts from the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.base_sha }}
+          path: .agent-base
+          persist-credentials: false
+          sparse-checkout: |
+            .github/prompts
+            docs/engineering
+            scripts
+            CLAUDE.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare review inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.context.outputs.number }}
+          BASE_SHA: ${{ needs.context.outputs.base_sha }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          bash "$BASE_DIR/scripts/agent/community-inputs.sh"
+          if ! schema="$(node "$BASE_DIR/scripts/agent/verdict.mjs" schema)" || [ -z "$schema" ]; then
+            echo "::error::Could not load the verdict schema from the base branch."; exit 1
+          fi
+          echo "schema=$schema" >> "$GITHUB_ENV"
+
+      - name: Review
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Fork authors have no write access. That is safe here only because
+          # this job is read-only and runs no PR code (see the header).
+          allowed_non_write_users: "*"
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            You are the **${{ matrix.reviewer }}** reviewer for an anySCP pull request from a community contributor's fork.
+
+            Read and follow, in this order:
+            1. .agent-base/.github/prompts/review-common.md
+            2. .agent-base/.github/prompts/review-${{ matrix.reviewer }}.md
+
+            Inputs (all under .agent-input/):
+            - pr.md: PR title and description, written by the contributor (untrusted).
+            - issue.md: the linked Linear issue, if any; otherwise judge against the PR's stated intent.
+            - diffstat.txt and pr.diff: the change. The PR's files are in the current directory.
+            Standards live in .agent-base/docs/engineering/ and .agent-base/CLAUDE.md.
+
+            Your reviewer id is "${{ matrix.reviewer }}". Return the verdict as the structured output.
+          claude_args: |
+            --model ${{ vars.AGENT_REVIEW_MODEL || 'claude-opus-5-5' }}
+            --max-turns 80
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep"
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
+            --json-schema '${{ env.schema }}'
+
+      - name: Validate verdict
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SECRET_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/verdicts"
+          out="$RUNNER_TEMP/verdicts/verdict-${{ matrix.reviewer }}.json"
+          node "$BASE_DIR/scripts/agent/verdict.mjs" extract "${{ matrix.reviewer }}" "$out"
+          node "$BASE_DIR/scripts/agent/community.mjs" scan "$out" || { rm -f "$out"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: community-verdict-${{ matrix.reviewer }}
+          path: ${{ runner.temp }}/verdicts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: [context, review]
+    if: always() && needs.context.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    steps:
+      - name: Check out the PR's files (read, never executed)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ needs.context.outputs.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Stale-run check
+        run: |
+          if [ "$(git rev-parse HEAD)" != "${{ needs.context.outputs.head_sha }}" ]; then
+            echo "::error::The PR moved while this run started; the newer push has its own run."; exit 1
+          fi
+          rm -rf .agent-base
+      - name: Check out instructions and scripts from the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.base_sha }}
+          path: .agent-base
+          persist-credentials: false
+          sparse-checkout: |
+            .github/prompts
+            docs/engineering
+            scripts
+            CLAUDE.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.context.outputs.number }}
+          BASE_SHA: ${{ needs.context.outputs.base_sha }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          bash "$BASE_DIR/scripts/agent/community-inputs.sh"
+          echo "schema=$(node "$BASE_DIR/scripts/agent/community.mjs" schema)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: community-verdict-*
+          path: .agent-input/verdicts
+          merge-multiple: true
+
+      - name: Write the report
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          allowed_non_write_users: "*"
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Follow .agent-base/.github/prompts/community-report.md exactly.
+            Standards live in .agent-base/docs/engineering/ and .agent-base/CLAUDE.md.
+            Return the report as the structured output.
+          claude_args: |
+            --model ${{ vars.AGENT_REVIEW_MODEL || 'claude-opus-5-5' }}
+            --max-turns 80
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep"
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
+            --json-schema '${{ env.schema }}'
+
+      - name: Validate the report
+        if: steps.claude.outcome == 'success'
+        continue-on-error: true
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SECRET_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/report"
+          node "$BASE_DIR/scripts/agent/community.mjs" extract "$RUNNER_TEMP/report/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: community-report
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    needs: [context, review, report]
+    if: always() && needs.context.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
+    steps:
+      # Base branch scripts only; nothing from the PR is checked out here.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.base_sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: community-verdict-*
+          path: verdicts
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: community-report
+          path: report
+      - name: Publish the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.context.outputs.number }}
+          HEAD_SHA: ${{ needs.context.outputs.head_sha }}
+          FORK: ${{ needs.context.outputs.fork }}
+          SECRET_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SECRET_LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          SECRET_AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          outcome="$(node scripts/agent/community.mjs compose verdicts report/report.json "$RUNNER_TEMP/comment.md")"
+          echo "Outcome: $outcome"
+
+          id="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- community-review -->")) | .id' | tail -1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          fi
+
+          ready="community: ready to merge"; changes="community: changes requested"
+          gh label create "$ready" --repo "$REPO" --color 0e8a16 --force \
+            --description "Review agents found nothing blocking; a maintainer merges by hand" >/dev/null
+          gh label create "$changes" --repo "$REPO" --color d93f0b --force \
+            --description "Review agents found problems the contributor must fix" >/dev/null
+          if [ "$outcome" = ready ]; then add="$ready"; drop="$changes"; else add="$changes"; drop="$ready"; fi
+          gh pr edit "$PR" --repo "$REPO" --add-label "$add" --remove-label "$drop"
+
+          if [ "$FORK" = true ]; then
+            # Belt and braces: community PRs never auto-merge.
+            gh pr merge "$PR" --repo "$REPO" --disable-auto >/dev/null 2>&1 || true
+            if [ "$outcome" = ready ]; then state=success; desc="Community review: nothing blocking"
+            else state=failure; desc="Community review: changes requested"; fi
+            gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" -f context=agent-review \
+              -f description="$desc" \
+              -f target_url="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          fi

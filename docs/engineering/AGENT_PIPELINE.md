@@ -35,6 +35,19 @@ agent:needs-human (PR + Linear)             agent-lifecycle.yml → Linear Done
 - **Agents can't move their own goalposts.** Guardrail paths (see `REVIEW.md`) need a maintainer's approval and never auto-merge.
 - **Bounded autonomy.** Finite fix attempts, per-job timeouts, and concurrency limits on dispatch. When stuck, an agent asks rather than guesses.
 
+## Community pull requests
+
+PRs from forks (community contributors) go through `community-review.yml` instead, and **never merge automatically**:
+
+1. The same three reviewers review the PR.
+2. A report agent writes one comment for the maintainer and the contributor: what the PR does, how it is implemented, every required fix (with code), test gaps, and a merge recommendation.
+3. The PR gets the label `community: ready to merge` or `community: changes requested`, and the required `agent-review` status passes or fails accordingly.
+4. A maintainer reads the report and merges by hand. The fix agent never pushes to community branches.
+
+The review runs on `pull_request_target` so it has the secrets it needs, which is safe only because the PR's code is never executed: it is checked out as files, its own agent configuration (`.claude/`, `.mcp.json`, `CLAUDE.md`) is deleted, the agents get read-only tools with no shell or network, and their output is scanned for secret values before it is posted. Keep it that way when changing this workflow.
+
+To get the same report for any PR, run _Community review_ manually with the PR number.
+
 ## Writing issues agents can implement
 
 Use this template in Linear. The better the acceptance criteria, the fewer round-trips.
@@ -92,5 +105,5 @@ Then add the label **`agent:ready`**. Good agent issues are small (under 800 cha
 ## Costs and limits
 
 - GitHub Actions minutes are cheap here; model usage is not. Each PR push runs three reviews, and each implement or fix run is a long agent session. Cap spend with `AGENT_MAX_CONCURRENT`, `AGENT_MAX_FIX_ATTEMPTS` and the review model variable.
-- Fork PRs get no secrets, so their agent review fails; a maintainer reviews those by hand.
+- Every community PR push runs three reviews plus the report. Close spam PRs promptly; there is no cost cap per contributor.
 - The pipeline proves behaviour through tests. It doesn't replace judgement on product direction, UX or security-sensitive design. Keep those decisions in the issue.

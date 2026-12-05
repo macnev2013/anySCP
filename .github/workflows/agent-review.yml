@@ -7,6 +7,11 @@
 # Reviewer instructions, standards and scripts are read from the BASE branch, so
 # a PR cannot rewrite its own reviewer's instructions.
 #
+# Fork PRs get no secrets here; community-review.yml reviews them and sets the
+# required `agent-review` status itself. For forks this workflow's final job
+# runs under a different name, so it can never satisfy that check unreviewed
+# (a skipped job would count as passing).
+#
 # GUARDRAIL FILE: changes here need human approval (docs/engineering/REVIEW.md).
 name: Agent review
 
@@ -27,7 +32,9 @@ env:
 jobs:
   review:
     name: review (${{ matrix.reviewer }})
-    if: github.event.pull_request.draft == false
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -58,6 +65,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Drop the PR's own agent configuration
+        # Hooks in .claude/settings.json run shell commands and .mcp.json adds
+        # tool servers; only the base branch's configuration may apply.
+        run: |
+          find . -path ./.agent-base -prune -o ( -name .claude -o -name .mcp.json ) -print0 |
+            xargs -0 -r rm -rf
 
       - name: Prepare review inputs
         env:
@@ -136,7 +149,9 @@ jobs:
           retention-days: 14
 
   agent-review:
-    name: agent-review
+    name: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository
+      && 'agent-review' || 'agent-review (fork: see Community review)' }}
     needs: review
     if: always() && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
@@ -144,23 +159,32 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
     steps:
+      - name: Fork PR
+        if: env.FORK == 'true'
+        run: echo "Fork PR - Community review reviews it and sets the agent-review status."
       - uses: actions/checkout@v4
+        if: env.FORK != 'true'
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: scripts
       - uses: actions/setup-node@v4
+        if: env.FORK != 'true'
         with:
           node-version: "24"
       - uses: actions/download-artifact@v4
+        if: env.FORK != 'true'
         with:
           pattern: verdict-*
           path: verdicts
       - name: Aggregate verdicts
+        if: env.FORK != 'true'
         id: aggregate
         run: node scripts/agent/verdict.mjs aggregate verdicts "$RUNNER_TEMP/comment.md"
       - name: Update the summary comment
-        if: always()
+        if: always() && env.FORK != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
