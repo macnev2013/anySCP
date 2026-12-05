@@ -55,6 +55,7 @@ jobs:
       number: ${{ steps.pr.outputs.number }}
       head_sha: ${{ steps.pr.outputs.head_sha }}
       base_sha: ${{ steps.pr.outputs.base_sha }}
+      base_ref: ${{ steps.pr.outputs.base_ref }}
     steps:
       - name: Decide whether to review
         id: pr
@@ -78,6 +79,7 @@ jobs:
             echo "number=$NUMBER"
             echo "head_sha=$head_sha"
             echo "base_sha=$(jq -r .base.sha <<<"$pr")"
+            echo "base_ref=$(jq -r .base.ref <<<"$pr")"
           } >> "$GITHUB_OUTPUT"
           echo "PR #$NUMBER fork=$fork run=$run"
           if [ "$run" = true ] && [ "$fork" = true ]; then
@@ -115,7 +117,7 @@ jobs:
       - name: Check out instructions and scripts from the base branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.context.outputs.base_sha }}
+          ref: ${{ needs.context.outputs.base_ref }}
           path: .agent-base
           sparse-checkout: |
             .github/prompts
@@ -230,7 +232,7 @@ jobs:
       - name: Check out instructions and scripts from the base branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.context.outputs.base_sha }}
+          ref: ${{ needs.context.outputs.base_ref }}
           path: .agent-base
           sparse-checkout: |
             .github/prompts
@@ -325,7 +327,7 @@ jobs:
       # Base branch scripts only; nothing from the PR is checked out here.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.context.outputs.base_sha }}
+          ref: ${{ needs.context.outputs.base_ref }}
           sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
