@@ -199,7 +199,11 @@ jobs:
                 --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)|\(.name)"' | tr ' ' '_'); do
               id="${job%%|*}"; name="${job#*|}"
               { echo "## Failed job: ${name//_/ }"; echo; echo '```'
-                gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed 's/^[0-9TZ:.-]* //' | tail -n 300
+                # One log that can't be downloaded must not stop the fixer (pipefail
+                # would end the step silently); note it and carry on.
+                { gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>&1 ||
+                    echo "(could not download this job's log; see the CI run)"; } |
+                  sed 's/^[0-9TZ:.-]* //' | tail -n 300
                 echo '```'; echo; } >> .agent-out/ci-failures.md
             done
           done
