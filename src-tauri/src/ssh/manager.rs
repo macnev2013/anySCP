@@ -359,6 +359,18 @@ impl SshManager {
     ) -> Result<bool, SshError> {
         let key_pair = russh_keys::decode_secret_key(key_data, passphrase)
             .map_err(|e| SshError::KeyParseError(e.to_string()))?;
+        // ussh-keys decodes OpenSSH-format RSA keys with SignatureHash::SHA2_512,
+        // which makes russh offer and sign with sa-sha2-512. Servers that do not
+        // advertise that algorithm (e.g. Dropbear 2022.x) accept the public key but
+        // reject the signature, and the failure surfaces as "incorrect credentials".
+        // sa-sha2-256 is accepted by those servers and by OpenSSH >= 8.8.
+        let key_pair = match key_pair {
+            russh_keys::key::KeyPair::RSA { key, .. } => russh_keys::key::KeyPair::RSA {
+                key,
+                hash: russh_keys::key::SignatureHash::SHA2_256,
+            },
+            other => other,
+        };
         let key = Arc::new(key_pair);
         handle
             .authenticate_publickey(username, key)
