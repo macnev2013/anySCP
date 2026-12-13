@@ -837,6 +837,7 @@ async fn execute_transfer(
                 &sftp_arc,
                 &remote_path,
                 &local_path,
+                None,
                 &cancel_token,
                 app_handle,
             )
@@ -1021,24 +1022,38 @@ fn update_progress(
 /// session.
 const PIPELINE_DEPTH: u64 = 4;
 
-/// Split a file of `file_size` bytes into up to [`PIPELINE_DEPTH`] contiguous
+/// Maximum number of concurrent region readers per file download. Because
+/// `russh_sftp::client::fs::File::poll_read` issues one `SSH_FXP_READ` request
+/// (~255 KB) per handle at a time, fanning across up to 8 handles keeps ~2 MB
+/// of read requests in flight over high-BDP links.
+const DOWNLOAD_PIPELINE_DEPTH: u64 = 8;
+
+/// Split a file of `file_size` bytes into up to `max_depth` contiguous
 /// `[start, end)` regions. Files smaller than two chunks aren't worth the
 /// extra open/close round-trips and get a single region; an empty file gets
 /// none.
-fn plan_upload_regions(file_size: u64) -> Vec<(u64, u64)> {
+fn plan_regions(file_size: u64, max_depth: u64) -> Vec<(u64, u64)> {
     if file_size == 0 {
         return Vec::new();
     }
     let depth = if file_size < CHUNK_SIZE as u64 * 2 {
         1
     } else {
-        PIPELINE_DEPTH.min(file_size / CHUNK_SIZE as u64 + 1)
+        max_depth.min(file_size / CHUNK_SIZE as u64 + 1)
     };
     let region_size = file_size.div_ceil(depth);
     (0..depth)
         .map(|i| (i * region_size, ((i + 1) * region_size).min(file_size)))
         .filter(|(start, end)| start < end)
         .collect()
+}
+
+fn plan_upload_regions(file_size: u64) -> Vec<(u64, u64)> {
+    plan_regions(file_size, PIPELINE_DEPTH)
+}
+
+fn plan_download_regions(file_size: u64) -> Vec<(u64, u64)> {
+    plan_regions(file_size, DOWNLOAD_PIPELINE_DEPTH)
 }
 
 /// A failed region upload, tagged with whether every byte of the region had
@@ -1275,6 +1290,43 @@ async fn copy_region<R, W, F>(
     remote: &mut W,
     len: u64,
     cancel_token: &CancellationToken,
+    on_progress: F,
+) -> Result<(), SftpError>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+    F: FnMut(u64) -> Result<(), SftpError>,
+{
+    copy_region_directed(
+        local,
+        remote,
+        len,
+        TransferDirection::Upload,
+        cancel_token,
+        on_progress,
+    )
+    .await
+}
+
+fn map_region_io_err(direction: &TransferDirection, is_source: bool, msg: String) -> SftpError {
+    match (direction, is_source) {
+        (TransferDirection::Upload, true) | (TransferDirection::Download, false) => {
+            SftpError::LocalIoError(msg)
+        }
+        (TransferDirection::Upload, false) | (TransferDirection::Download, true) => {
+            SftpError::RemoteIoError(msg)
+        }
+    }
+}
+
+/// Transfer `len` bytes from `src` to `dst` in `CHUNK_SIZE` chunks, attributing
+/// I/O and premature-EOF errors according to `direction`.
+async fn copy_region_directed<R, W, F>(
+    src: &mut R,
+    dst: &mut W,
+    len: u64,
+    direction: TransferDirection,
+    cancel_token: &CancellationToken,
     mut on_progress: F,
 ) -> Result<(), SftpError>
 where
@@ -1289,19 +1341,24 @@ where
             return Err(SftpError::TransferCancelled);
         }
         let want = buf.len().min(remaining as usize);
-        let n = local
+        let n = src
             .read(&mut buf[..want])
             .await
-            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+            .map_err(|e| map_region_io_err(&direction, true, e.to_string()))?;
         if n == 0 {
-            return Err(SftpError::LocalIoError(format!(
-                "file shrank during upload ({remaining} bytes missing)"
-            )));
+            let msg = match direction {
+                TransferDirection::Upload => {
+                    format!("file shrank during upload ({remaining} bytes missing)")
+                }
+                TransferDirection::Download => {
+                    format!("remote file shrank during download ({remaining} bytes missing)")
+                }
+            };
+            return Err(map_region_io_err(&direction, true, msg));
         }
-        remote
-            .write_all(&buf[..n])
+        dst.write_all(&buf[..n])
             .await
-            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
+            .map_err(|e| map_region_io_err(&direction, false, e.to_string()))?;
         remaining -= n as u64;
         on_progress(n as u64)?;
     }
@@ -1400,15 +1457,277 @@ async fn upload_dir_recursive(
 
 // ─── Download: single file ────────────────────────────────────────────────────
 
+/// State shared by the concurrent region readers of one file download.
+struct DownloadFileCtx {
+    sftp_arc: Arc<tokio::sync::Mutex<russh_sftp::client::SftpSession>>,
+    remote_path: String,
+    local_path: PathBuf,
+    cancel_token: CancellationToken,
+    progress_tx: mpsc::UnboundedSender<u64>,
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn run_download_file(
     jobs: &Arc<DashMap<String, TransferJobState>>,
     job_id: &str,
     sftp_arc: &Arc<tokio::sync::Mutex<russh_sftp::client::SftpSession>>,
     remote_path: &str,
-    local_path: &PathBuf,
+    local_path: &Path,
+    known_size: Option<u64>,
     cancel_token: &CancellationToken,
     app_handle: &AppHandle,
 ) -> Result<(), SftpError> {
+    let jobs_cloned = jobs.clone();
+    let job_id_owned = job_id.to_string();
+    let cancel_cloned = cancel_token.clone();
+    let app_cloned = app_handle.clone();
+
+    parallel_download_file(
+        sftp_arc,
+        remote_path,
+        local_path,
+        known_size,
+        cancel_token,
+        move |n| update_progress(&jobs_cloned, &job_id_owned, n, &cancel_cloned, &app_cloned),
+    )
+    .await?;
+
+    // Mark this file done.
+    mark_file_done(jobs, job_id, app_handle);
+
+    Ok(())
+}
+
+/// Download `remote_path` to `local_path`, fanning out across up to
+/// [`DOWNLOAD_PIPELINE_DEPTH`] concurrent region readers when `file_size` is
+/// available. Falls back to a single sequential stream if the server omits file
+/// size metadata.
+pub(crate) async fn parallel_download_file<F>(
+    sftp_arc: &Arc<tokio::sync::Mutex<russh_sftp::client::SftpSession>>,
+    remote_path: &str,
+    local_path: &Path,
+    known_size: Option<u64>,
+    cancel_token: &CancellationToken,
+    on_progress: F,
+) -> Result<(), SftpError>
+where
+    F: FnMut(u64) -> Result<(), SftpError> + Send + 'static,
+{
+    if cancel_token.is_cancelled() {
+        return Err(SftpError::TransferCancelled);
+    }
+
+    let file_size = match known_size {
+        Some(s) => Some(s),
+        None => {
+            let sftp = sftp_arc.lock().await;
+            sftp.metadata(remote_path)
+                .await
+                .map_err(|e| SftpError::RemoteIoError(format!("Cannot stat {remote_path}: {e}")))?
+                .size
+        }
+    };
+
+    // Ensure local parent directory exists before creating the destination file.
+    if let Some(parent) = local_path.parent() {
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+    }
+
+    let Some(file_size) = file_size else {
+        return download_file_sequential(
+            sftp_arc,
+            remote_path,
+            local_path,
+            cancel_token,
+            on_progress,
+        )
+        .await;
+    };
+
+    let regions = plan_download_regions(file_size);
+    if regions.is_empty() {
+        // Verify remote readability before creating/truncating an empty file.
+        let mut remote_file = {
+            let sftp = sftp_arc.lock().await;
+            sftp.open(remote_path)
+                .await
+                .map_err(|e| SftpError::RemoteIoError(format!("Cannot read {remote_path}: {e}")))?
+        };
+        let mut local_file = tokio::fs::File::create(local_path)
+            .await
+            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+        local_file
+            .flush()
+            .await
+            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+        drop(local_file);
+        return remote_file
+            .shutdown()
+            .await
+            .map_err(|e| SftpError::RemoteIoError(format!("Cannot read {remote_path}: {e}")));
+    }
+
+    // Pre-create and size the destination file once so concurrent region
+    // tasks can seek directly to disjoint offsets. Dropping the creation
+    // handle guarantees all handles close cleanly before any failure cleanup.
+    let precreated = tokio::fs::File::create(local_path)
+        .await
+        .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+    if let Err(e) = precreated.set_len(file_size).await {
+        drop(precreated);
+        let _ = tokio::fs::remove_file(local_path).await;
+        return Err(SftpError::LocalIoError(e.to_string()));
+    }
+    drop(precreated);
+
+    let (progress_tx, mut progress_rx) = mpsc::unbounded_channel::<u64>();
+    let file_cancel = cancel_token.child_token();
+    let mut on_progress = on_progress;
+    let aggregator = tokio::spawn({
+        let file_cancel = file_cancel.clone();
+        async move {
+            while let Some(n) = progress_rx.recv().await {
+                if on_progress(n).is_err() {
+                    file_cancel.cancel();
+                    break;
+                }
+            }
+        }
+    });
+
+    let ctx = Arc::new(DownloadFileCtx {
+        sftp_arc: sftp_arc.clone(),
+        remote_path: remote_path.to_string(),
+        local_path: local_path.to_path_buf(),
+        cancel_token: file_cancel.clone(),
+        progress_tx,
+    });
+
+    let mut set = tokio::task::JoinSet::new();
+    for (start, end) in regions {
+        set.spawn(download_region(ctx.clone(), start, end));
+    }
+
+    let mut results = Vec::with_capacity(set.len());
+    while let Some(joined) = set.join_next().await {
+        let r = match joined {
+            Ok(r) => r,
+            Err(join_err) => Err(RegionError {
+                err: SftpError::LocalIoError(join_err.to_string()),
+                write_complete: false,
+            }),
+        };
+        if matches!(&r, Err(re) if !re.write_complete) {
+            file_cancel.cancel();
+        }
+        results.push(r);
+    }
+
+    drop(ctx);
+    let _ = aggregator.await;
+
+    let (first_err, remove_partial) = fold_region_results(results);
+    if let Some(e) = first_err {
+        if remove_partial {
+            let _ = tokio::fs::remove_file(local_path).await;
+        }
+        return Err(e);
+    }
+
+    Ok(())
+}
+
+/// Download bytes `[start, end)` of `ctx.remote_path` through its own SFTP
+/// handle into the pre-allocated local file at offset `start`.
+async fn download_region(
+    ctx: Arc<DownloadFileCtx>,
+    start: u64,
+    end: u64,
+) -> Result<(), RegionError> {
+    use tokio::io::AsyncSeekExt;
+
+    let incomplete = |err: SftpError| RegionError {
+        err,
+        write_complete: false,
+    };
+    let remote_ctx = |e: &dyn std::fmt::Display| {
+        SftpError::RemoteIoError(format!("Cannot read {}: {e}", ctx.remote_path))
+    };
+    let local_ctx = |e: &dyn std::fmt::Display| {
+        SftpError::LocalIoError(format!("Cannot write to {}: {e}", ctx.local_path.display()))
+    };
+
+    let mut remote_file = {
+        let sftp = ctx.sftp_arc.lock().await;
+        sftp.open(&ctx.remote_path)
+            .await
+            .map_err(|e| incomplete(remote_ctx(&e)))?
+    };
+    if start > 0 {
+        remote_file
+            .seek(std::io::SeekFrom::Start(start))
+            .await
+            .map_err(|e| incomplete(remote_ctx(&e)))?;
+    }
+
+    let mut local_file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .open(&ctx.local_path)
+        .await
+        .map_err(|e| incomplete(local_ctx(&e)))?;
+    if start > 0 {
+        local_file
+            .seek(std::io::SeekFrom::Start(start))
+            .await
+            .map_err(|e| incomplete(local_ctx(&e)))?;
+    }
+
+    copy_region_directed(
+        &mut remote_file,
+        &mut local_file,
+        end - start,
+        TransferDirection::Download,
+        &ctx.cancel_token,
+        |n| {
+            let _ = ctx.progress_tx.send(n);
+            Ok(())
+        },
+    )
+    .await
+    .map_err(|err| {
+        incomplete(match err {
+            SftpError::LocalIoError(msg) => local_ctx(&msg),
+            SftpError::RemoteIoError(msg) => remote_ctx(&msg),
+            other => other,
+        })
+    })?;
+
+    local_file
+        .flush()
+        .await
+        .map_err(|e| incomplete(local_ctx(&e)))?;
+    drop(local_file);
+
+    // Every byte is written and flushed past this point: a remote close
+    // failure is surfaced but must not delete a complete local file.
+    remote_file.shutdown().await.map_err(|e| RegionError {
+        err: remote_ctx(&e),
+        write_complete: true,
+    })
+}
+
+async fn download_file_sequential<F>(
+    sftp_arc: &Arc<tokio::sync::Mutex<russh_sftp::client::SftpSession>>,
+    remote_path: &str,
+    local_path: &Path,
+    cancel_token: &CancellationToken,
+    mut on_progress: F,
+) -> Result<(), SftpError>
+where
+    F: FnMut(u64) -> Result<(), SftpError>,
+{
     let mut remote_file = {
         let sftp = sftp_arc.lock().await;
         sftp.open(remote_path)
@@ -1416,39 +1735,41 @@ async fn run_download_file(
             .map_err(|e| SftpError::RemoteIoError(e.to_string()))?
     };
 
-    // Ensure local parent directory exists.
-    if let Some(parent) = local_path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
-    }
-
     let mut local_file = tokio::fs::File::create(local_path)
         .await
         .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
 
     let mut buf = vec![0u8; CHUNK_SIZE];
-
     loop {
         if cancel_token.is_cancelled() {
+            drop(local_file);
             let _ = tokio::fs::remove_file(local_path).await;
             return Err(SftpError::TransferCancelled);
         }
 
-        let n = remote_file
-            .read(&mut buf)
-            .await
-            .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
+        let n = match remote_file.read(&mut buf).await {
+            Ok(n) => n,
+            Err(e) => {
+                drop(local_file);
+                let _ = tokio::fs::remove_file(local_path).await;
+                return Err(SftpError::RemoteIoError(e.to_string()));
+            }
+        };
         if n == 0 {
             break;
         }
 
-        local_file
-            .write_all(&buf[..n])
-            .await
-            .map_err(|e| SftpError::LocalIoError(e.to_string()))?;
+        if let Err(e) = local_file.write_all(&buf[..n]).await {
+            drop(local_file);
+            let _ = tokio::fs::remove_file(local_path).await;
+            return Err(SftpError::LocalIoError(e.to_string()));
+        }
 
-        update_progress(jobs, job_id, n as u64, cancel_token, app_handle)?;
+        if let Err(e) = on_progress(n as u64) {
+            drop(local_file);
+            let _ = tokio::fs::remove_file(local_path).await;
+            return Err(e);
+        }
     }
 
     local_file
@@ -1460,9 +1781,6 @@ async fn run_download_file(
         .shutdown()
         .await
         .map_err(|e| SftpError::RemoteIoError(e.to_string()))?;
-
-    // Mark this file done.
-    mark_file_done(jobs, job_id, app_handle);
 
     Ok(())
 }
@@ -1552,13 +1870,14 @@ async fn download_dir_recursive(
                 ))
                 .await?;
             }
-            RemoteChild::File(_) => {
+            RemoteChild::File(size) => {
                 run_download_file(
                     jobs,
                     job_id,
                     sftp_arc,
                     &remote_child,
                     &local_child,
+                    (size > 0).then_some(size),
                     cancel_token,
                     app_handle,
                 )
@@ -1943,6 +2262,109 @@ mod tests {
         .unwrap_err();
 
         assert!(matches!(err, SftpError::ChannelError(_)));
+    }
+
+    #[test]
+    fn plan_download_regions_scales_up_to_download_pipeline_depth() {
+        assert!(plan_download_regions(0).is_empty());
+        assert_eq!(plan_download_regions(C), vec![(0, C)]);
+        let large = plan_download_regions(100 * C);
+        assert_eq!(large.len(), DOWNLOAD_PIPELINE_DEPTH as usize);
+        assert_eq!(large.first().unwrap().0, 0);
+        assert_eq!(large.last().unwrap().1, 100 * C);
+        for pair in large.windows(2) {
+            assert_eq!(pair[0].1, pair[1].0);
+        }
+    }
+
+    #[tokio::test]
+    async fn copy_region_download_direction_attributes_errors_correctly() {
+        // Short remote source -> RemoteIoError (not LocalIoError)
+        let mut src = Cursor::new(test_data(400));
+        let mut dst = Cursor::new(Vec::new());
+        let token = CancellationToken::new();
+
+        let err = copy_region_directed(
+            &mut src,
+            &mut dst,
+            1000,
+            TransferDirection::Download,
+            &token,
+            |_| Ok(()),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, SftpError::RemoteIoError(ref m) if m.contains("shrank")));
+
+        // Failing local writer -> LocalIoError (not RemoteIoError)
+        let mut src = Cursor::new(test_data(2 * CHUNK_SIZE));
+        let mut dst = FailingWriter {
+            written: 0,
+            accept: CHUNK_SIZE,
+        };
+        let err = copy_region_directed(
+            &mut src,
+            &mut dst,
+            (2 * CHUNK_SIZE) as u64,
+            TransferDirection::Download,
+            &token,
+            |_| Ok(()),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, SftpError::LocalIoError(_)));
+    }
+
+    #[tokio::test]
+    async fn concurrent_offset_file_writes_reassemble_identically() {
+        use tokio::io::AsyncSeekExt;
+
+        let data = test_data(9 * CHUNK_SIZE + 777);
+        let regions = plan_download_regions(data.len() as u64);
+        assert_eq!(regions.len(), DOWNLOAD_PIPELINE_DEPTH as usize);
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let path = tmp.path().to_path_buf();
+        let pre = tokio::fs::File::create(&path).await.unwrap();
+        pre.set_len(data.len() as u64).await.unwrap();
+        drop(pre);
+
+        let data = Arc::new(data);
+        let token = CancellationToken::new();
+        let mut set = tokio::task::JoinSet::new();
+        for (start, end) in regions {
+            let path = path.clone();
+            let data = data.clone();
+            let token = token.clone();
+            set.spawn(async move {
+                let mut src = Cursor::new(data[start as usize..end as usize].to_vec());
+                let mut dst = tokio::fs::OpenOptions::new()
+                    .write(true)
+                    .open(&path)
+                    .await
+                    .unwrap();
+                if start > 0 {
+                    dst.seek(std::io::SeekFrom::Start(start)).await.unwrap();
+                }
+                copy_region_directed(
+                    &mut src,
+                    &mut dst,
+                    end - start,
+                    TransferDirection::Download,
+                    &token,
+                    |_| Ok(()),
+                )
+                .await
+                .unwrap();
+                dst.flush().await.unwrap();
+            });
+        }
+        while let Some(res) = set.join_next().await {
+            res.unwrap();
+        }
+
+        let written = tokio::fs::read(&path).await.unwrap();
+        assert_eq!(written, *data);
     }
 
     #[tokio::test]
